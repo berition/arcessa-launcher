@@ -62,4 +62,14 @@ class DockPagesTest {
         // A dock that fits stays one page either way.
         assertFalse(DockPages.paged(pagesEnabled = true, slotCount = 5, pageSize = 5))
     }
+
+    @Test fun dockPagesRaiseTheAddLimitPastOnePage() {
+        // One page of 5: without pages, adding stops at 5. With pages, another page can take more.
+        assertEquals(5, DockPages.addCapacity(pageSize = 5, pagesEnabled = false))
+        assertEquals(5 * DockPages.MAX_PAGES, DockPages.addCapacity(pageSize = 5, pagesEnabled = true))
+        val onePageFull = (1..5).map { "app:a$it" }
+        assertFalse(DockSlots.hasRoom(onePageFull, LinkState(), DockPages.addCapacity(5, pagesEnabled = false)))
+        assertTrue(DockSlots.hasRoom(onePageFull, LinkState(), DockPages.addCapacity(5, pagesEnabled = true)))
+        assertEquals(onePageFull + "app:new", Favorites.add(onePageFull, "app:new", LinkState()))
+    }
 }

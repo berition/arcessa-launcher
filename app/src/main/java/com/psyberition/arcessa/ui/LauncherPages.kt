@@ -133,7 +133,8 @@ fun HistoryScreen(
     // Dock > Dock pages (#182), separate from Dynamic. With both on, each page holds dockRows rows of Dynamic cards.
     val dockPagesOn by viewModel.dockPages.collectAsState()
     val dockSlots = if (dockDynamic) null else GridSize.clamp(dockSpec.columns, smallestWidth)
-    val dockIconSize = dockSlots?.let { gridIconSize(iconSize, it) } ?: iconSize
+    // Column count changes how many cards fit a row; card size stays the Auto size (#190).
+    val dockIconSize = iconSize * GridSize.dockIconScale(dockSlots)
 
     // The favorites dock: capped to what fits, hidden when empty.
     val dockSlotItems by viewModel.dockSlots.collectAsState()
@@ -175,8 +176,8 @@ fun HistoryScreen(
     val dockFullRows = DockGrid.fullRows(dockDynamic, dockGrid.rows, dockUsedRows)
     val dockFullHeight = if (!searching && dockItems.isNotEmpty()) dockHeight(dockIconSize, dockSpec.labels, dockFullRows) else dockHeight
 
-    // Minimal home mode: the history is out of sight until a swipe up (or Show history) or until the
-    // search bar has the focus (also what brings the history up over the Free arrange home page).
+    // Grid home: the history is out of sight until a swipe up (or Show history) or until the
+    // search bar has the focus.
     // Coming back to the launcher closes it again, in every mode.
     var historyRevealed by remember { mutableStateOf(false) }
     var searchFocused by remember { mutableStateOf(false) }
@@ -203,7 +204,7 @@ fun HistoryScreen(
         onDispose { stopResets?.unregister(this) }
     }
 
-    // Back clears the search; with nothing typed it closes a revealed history (Minimal home mode).
+    // Back clears the search; with nothing typed it closes a revealed history (Grid home).
     // Otherwise it does nothing (this is the home screen).
     BackHandler {
         historyRevealed = MinimalHome.revealedAfterBack(queryNotEmpty = query.isNotEmpty(), revealed = historyRevealed)
@@ -287,7 +288,7 @@ fun HistoryScreen(
     // A search result on its way onto Home (not an item carried from one home page to another).
     val draggingIn = homeDrag.item != null && !homeDrag.fromHome
     // Free arrange: focusing the search bar brings the history up over the home page (typing shows results).
-    // Same focus state as Minimal home mode above; Back and coming back to the launcher end it for both.
+    // Same focus state as the history slider; Back and coming back to the launcher end it.
     // Grid (#150): the same slider as Minimal. A swipe up (or Show history) reveals the history too.
     val historyOverHome = freeArrange && !searching && (MinimalHome.historyShown(historyRevealed, searchFocused) || draggingIn)
     // The keyboard makes room for the home page while a result is dragged onto it.
@@ -407,7 +408,7 @@ fun HistoryScreen(
             searchBarHeight = searchBarHeight,
             dockHeight = homeDockHeight,
             // The same gap under the dock as Settings keeps under its category dock, in every home mode, so
-            // switching between History or Minimal and Settings doesn't move the dock or the page (#185).
+            // switching between History and Settings doesn't move the dock or the page (#185).
             dockGap = CategoryDockGap,
             pageIndicator = if (homeDotsShown || dockDotsShown) ({
                 val homeDots: @Composable (Boolean) -> Unit = { beside ->
@@ -424,7 +425,7 @@ fun HistoryScreen(
                     // Both sets on the thumb's side, next to each other: the dock dots closest to the thumb corner,
                     // the Grid home dots beside them toward the middle (#182).
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = SearchBarSideMargin),
+                        Modifier.fillMaxWidth().padding(horizontal = PageIndicatorSideIndent),
                         horizontalArrangement = Arrangement.spacedBy(
                             CardSpacing,
                             if (pageIndicatorOnLeft(leftHanded)) Alignment.Start else Alignment.End,
@@ -565,32 +566,38 @@ ProvideAreaSurface(SurfaceArea.Search) {                     ResultList(
                         selectedKey = selectedKey,
                     ) }
                 }
-                if (searching || historyOverHome) {
-                    // Search results, or (Free arrange) the history while the search bar is focused or it was swiped up.
-                    val overHome: @Composable () -> Unit = {
-                        Box(Modifier.fillMaxSize()) {
-                            resultList()
-                            if (!searching && items.isEmpty() && history.ready) EmptyHistory(Modifier.align(Alignment.BottomCenter), padding)
-                        }
+                val overHome: @Composable () -> Unit = {
+                    Box(Modifier.fillMaxSize()) {
+                        resultList()
+                        if (!searching && items.isEmpty() && history.ready) EmptyHistory(Modifier.align(Alignment.BottomCenter), padding)
                     }
-                    if (freeArrange && !searching && !draggingIn) {
-                        // Grid (#150): pulling down past the end of the history hides it again, as in Minimal.
-                        MinimalHomePage(
-                            shown = true,
-                            onShow = {},
-                            animate = animateHistoryHide,
-                            onHide = {
-                                historyRevealed = false
-                                focusManager.clearFocus(force = true)
-                                keyboard?.hide()
-                            },
-                            contentPadding = padding,
-                            history = overHome,
-                        )
-                    } else {
-                        overHome()
-                    }
+                }
+                if (searching) {
+                    overHome()
                     if (freeArrange && draggingIn) freeArrangeHome()
+                } else if (freeArrange && draggingIn) {
+                    // A search result on its way onto Home: the list stays composed (alpha 0) so the drag is not cut.
+                    overHome()
+                    freeArrangeHome()
+                } else if (freeArrange) {
+                    // Grid (#150, #169): one slider stays composed while history opens, so the enter animation
+                    // runs the same way it did when Minimal used this slider. Pulling down hides it again.
+                    MinimalHomePage(
+                        shown = MinimalHome.historyShown(historyRevealed, searchFocused),
+                        onShow = {
+                            animateHistoryHide = true
+                            historyRevealed = true
+                        },
+                        animate = animateHistoryHide,
+                        onHide = {
+                            historyRevealed = false
+                            focusManager.clearFocus(force = true)
+                            keyboard?.hide()
+                        },
+                        contentPadding = padding,
+                        underlay = freeArrangeHome,
+                        history = overHome,
+                    )
                 } else {
                     HomePageHost(
                         mode = homeMode,
@@ -602,36 +609,7 @@ ProvideAreaSurface(SurfaceArea.Search) {                     ResultList(
                                 if (items.isEmpty() && history.ready) EmptyHistory(Modifier.align(Alignment.BottomCenter), padding)
                             }
                         },
-                        freeArrange = {
-                            MinimalHomePage(
-                                shown = false,
-                                onShow = {
-                                    animateHistoryHide = true
-                                    historyRevealed = true
-                                },
-                                onHide = {},
-                                contentPadding = padding,
-                                underlay = freeArrangeHome,
-                            ) {}
-                        },
-                        minimal = { historyContent ->
-                            MinimalHomePage(
-                                shown = MinimalHome.historyShown(historyRevealed, searchFocused),
-                                onShow = {
-                                    animateHistoryHide = true
-                                    historyRevealed = true
-                                },
-                                animate = animateHistoryHide,
-                                onHide = {
-                                    historyRevealed = false
-                                    focusManager.clearFocus(force = true)
-                                    keyboard?.hide()
-                                },
-                                contentPadding = padding,
-                                onMenu = { overlay = Overlay.HistoryHomeMenu },
-                                history = historyContent,
-                            )
-                        },
+                        freeArrange = {},
                     )
                 }
                 // A size change that moved things: what moved, with Undo.

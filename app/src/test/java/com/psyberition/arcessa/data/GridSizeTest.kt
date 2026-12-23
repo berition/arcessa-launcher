@@ -202,6 +202,16 @@ class GridSizeTest {
         assertTrue(GridSize.isTile(4))
     }
 
+    @Test fun dockCardsKeepAutoSizeWhenColumnsAreChosen() {
+        // Auto (typically 5) leaves the icon full size. A chosen 5 or 6 must not shrink the dock cards (#190).
+        assertEquals(1f, GridSize.dockIconScale(null))
+        assertEquals(1f, GridSize.dockIconScale(5))
+        assertEquals(1f, GridSize.dockIconScale(6))
+        // Card lists still shrink at those column counts.
+        assertEquals(0.8f, GridSize.iconScale(5))
+        assertEquals(0.72f, GridSize.iconScale(6))
+    }
+
     @Test fun stepGoesFromAutoThroughOneToTheMaximum() {
         assertEquals(1, GridSize.step(null, up = true, max = 6))
         assertEquals(2, GridSize.step(1, up = true, max = 6))

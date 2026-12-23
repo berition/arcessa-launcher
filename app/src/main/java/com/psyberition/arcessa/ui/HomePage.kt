@@ -89,8 +89,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * shows while nothing is typed; typing always shows the search results instead. Free arrange is a
  * snapping grid the user fills by dragging things in from search, the drawer or the dock.
  * Slot 0 is in the bottom corner on the thumb's side and the grid fills away from the thumb, then
- * upwards (see [HomeGrid]). Dragging reuses the reorder system in Reorder.kt. Minimal shows nothing
- * above the dock until the history is asked for (see [MinimalHomePage]).
+ * upwards (see [HomeGrid]). Dragging reuses the reorder system in Reorder.kt. Grid keeps the history
+ * hidden until it is asked for (see [MinimalHomePage]).
  */
 
 /** Height of the band at the top of the home page that appears while dragging: remove, or cancel a drop. */
@@ -110,11 +110,6 @@ private const val PAGE_EDGE_DWELL_MILLIS = 550L
 
 /** How much a card grows once its hold registered and before the finger lifts or drags (#118). */
 private const val HOLD_CUE_SCALE = 0.04f
-
-private const val EMPTY_HOME_HINT =
-    "Your Home is empty.\nSearch for an app, contact, shortcut or setting, then press, hold and drag it up here."
-private const val EMPTY_PAGE_HINT =
-    "An empty page.\nDrag something here: rest it on the screen edge to bring it over. A page made by dragging past the last one goes away if you leave it empty."
 
 /**
  * Hands a long-pressed search result over to the home page while it is dragged. The result's card
@@ -549,13 +544,10 @@ fun HomePageHost(
     mode: HomeMode,
     history: @Composable () -> Unit,
     freeArrange: @Composable () -> Unit,
-    /** Minimal: given the history to show once it is asked for. */
-    minimal: @Composable (history: @Composable () -> Unit) -> Unit,
 ) {
     when (mode) {
         HomeMode.History -> history()
         HomeMode.Grid -> freeArrange()
-        HomeMode.Minimal -> minimal(history)
     }
 }
 
@@ -593,8 +585,6 @@ fun FreeArrangeHome(
     isCurrent: Boolean = true,
     /** Moving things between pages and the page menu; null for a lone page without them. */
     pages: HomePagesControl? = null,
-    /** The hint for an empty Home; false on an empty extra page while other pages have things. */
-    homeEmpty: Boolean = items.all { it == null },
     /** Rows of the grid (Settings > Grid size); null (Auto) is as many as fit. More than fit are capped. */
     fixedRows: Int? = null,
     /** The widgets on this page (#139): the cells they cover take no item. */
@@ -869,13 +859,6 @@ fun FreeArrangeHome(
                 val grid = WidgetGrid(columns, rows, ((this@BoxWithConstraints.maxWidth - HomeSideMargin * 2) / columns).value, cellHeight.value)
                 LaunchedEffect(grid) { widgetActions.onGrid(grid) }
             }
-            if (byKey.isEmpty() && widgets.isEmpty() && !dragging) {
-                if (homeEmpty) {
-                    EmptyHome(Modifier.align(Alignment.BottomCenter))
-                } else if (isCurrent) {
-                    EmptyHome(Modifier.align(Alignment.BottomCenter), EMPTY_PAGE_HINT)
-                }
-            }
         }
     }
 }
@@ -910,7 +893,7 @@ private fun pageMoveActions(
 }
 
 /**
- * Press and hold on an empty part of the History home's own list, or of Minimal's hidden home, where nothing is
+ * Press and hold on an empty part of the History home's own list, or of Grid's hidden history, where nothing is
  * under the finger (the down reached this container unconsumed) and the finger is kept still, calls [onMenu]:
  * the Home menu (#145). Nothing is consumed, so the list still scrolls and cards keep their own gestures.
  */
@@ -1039,18 +1022,6 @@ private fun HomeTile(item: HomeItem, actions: ResultActions, iconSize: Dp, iconE
             label()
         }
     }
-}
-
-/** A quiet hint while the home page is empty: how to put things on it. Nothing more than this. */
-@Composable
-private fun EmptyHome(modifier: Modifier, text: String = EMPTY_HOME_HINT) {
-    Text(
-        text = text,
-        modifier = modifier.fillMaxWidth().padding(start = 32.dp, end = 32.dp, bottom = 24.dp),
-        color = Color.White.copy(alpha = 0.6f),
-        style = MaterialTheme.typography.bodyMedium.copy(shadow = LabelShadow),
-        textAlign = TextAlign.Center,
-    )
 }
 
 /** "Removed X · Undo", for a few seconds after something left the home page. */

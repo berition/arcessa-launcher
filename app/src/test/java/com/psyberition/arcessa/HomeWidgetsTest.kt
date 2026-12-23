@@ -192,7 +192,7 @@ class HomeWidgetsTest {
         val cur = CellRect(1, 1, 2, 2)
         val limits = SpanLimits(1, 1, 4, 5)
         fun drag(edge: Int, dx: Float, dy: Float) = WidgetLayout.resizeDrag(cur, edge, dx, dy, 80f, 100f, limits, cols, rows)
-        // Less than half a cell: no change yet.
+        // Less than the snap threshold: no change yet.
         assertEquals(cur, drag(1, 30f, 0f))
         // Right edge one cell out, left edge stays.
         assertEquals(CellRect(1, 1, 3, 2), drag(1, 80f, 0f))
@@ -228,6 +228,29 @@ class HomeWidgetsTest {
             WidgetLayout.clampResize(cur, cur.copy(colSpan = cur.colSpan + 2), limits, cols, rows),
             WidgetLayout.resizeDrag(cur, 1, 160f, 0f, 80f, 80f, limits, cols, rows),
         )
+    }
+
+    @Test
+    fun resizeSnapUsesTheSameThresholdOnEveryStep() {
+        // From rest, a little past halfway plus hysteresis snaps; the next step needs the same extra travel.
+        assertEquals(0, WidgetLayout.snapResize(40f, 80f, 0))
+        assertEquals(1, WidgetLayout.snapResize(50f, 80f, 0))
+        assertEquals(1, WidgetLayout.snapResize(90f, 80f, 1))
+        assertEquals(2, WidgetLayout.snapResize(130f, 80f, 1))
+        // Holding the current snap: a small retreat does not immediately snap back.
+        assertEquals(1, WidgetLayout.snapResize(70f, 80f, 1))
+        assertEquals(0, WidgetLayout.snapResize(30f, 80f, 1))
+    }
+
+    @Test
+    fun resizeDragHysteresisHoldsThePreviewedSize() {
+        val cur = CellRect(1, 1, 2, 2)
+        val held = CellRect(1, 1, 3, 2)
+        val limits = SpanLimits(1, 1, 4, 5)
+        // Already previewing one cell wider: 70 px is past the old midpoint but not enough to leave the held snap.
+        assertEquals(held, WidgetLayout.resizeDrag(cur, 1, 70f, 0f, 80f, 80f, limits, cols, rows, held))
+        // Far enough back: returns to the original width.
+        assertEquals(cur, WidgetLayout.resizeDrag(cur, 1, 20f, 0f, 80f, 80f, limits, cols, rows, held))
     }
 
     // ---- grid size changes ----

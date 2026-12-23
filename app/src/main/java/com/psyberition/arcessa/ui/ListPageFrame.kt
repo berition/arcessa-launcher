@@ -39,6 +39,17 @@ internal fun pageIndicatorGap(hasDock: Boolean, dockGap: Dp = DockGap): Dp =
 internal fun pageIndicatorOnLeft(leftHanded: Boolean): Boolean = leftHanded
 
 /**
+ * How far the page dots sit in from the screen edge: the search bar's side margin plus the drawer
+ * button's outer corner radius, so the first dot almost lines up with the end of that rounding (#167).
+ */
+internal val PageIndicatorSideIndent = SearchBarSideMargin + CardCornerRadius
+
+/** Home page dots sit in an 18 dp hit box around a 6 dp dot; this padding puts the visible dot at [PageIndicatorSideIndent]. */
+internal val HomePageDotHit = 18.dp
+internal val HomePageDotSize = 6.dp
+internal val HomePageDotsSidePadding = PageIndicatorSideIndent - (HomePageDotHit - HomePageDotSize) / 2
+
+/**
  * When the Grid home's page dots and the favorites dock's page dots share the strip, both stay on the thumb's side,
  * next to each other: the dock dots closest to the thumb corner and the home dots beside them toward the middle.
  * True when the dock dots come first reading left to right, which is in Lefty Mode; otherwise they come last (#182).

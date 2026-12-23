@@ -405,6 +405,8 @@ private data class WidgetDrag(val id: Int, val dx: Float, val dy: Float, val win
 
 private val WidgetEdgeZone = 28.dp
 private val HandleSize = 22.dp
+/** Touch target around a resize handle, larger than the drawn circle so grabbing it is less precise (#165). */
+private val HandleHitSize = 48.dp
 
 /**
  * The placed [widgets] of one home grid, drawn over the grid's cells: [columns] x [rows] cells filling this
@@ -631,21 +633,24 @@ private fun ResizeFrame(
     )
     val horizontal = limits.minColumns != limits.maxColumns
     val vertical = limits.minRows != limits.maxRows
-    val half = with(density) { (HandleSize / 2).toPx() }
+    val halfHit = with(density) { (HandleHitSize / 2).toPx() }
+    var dragSum by remember(rect) { mutableStateOf(Offset.Zero) }
     // Edge: 0 left, 1 right, 2 top, 3 bottom.
     for (edge in 0..3) {
         if ((edge < 2 && !horizontal) || (edge >= 2 && !vertical)) continue
+        val active = activeEdge == edge
+        // While a handle is dragged it stays under the finger. Snapping the handle with the frame
+        // made the finger chase a jumped handle, then ignore travel until the next midpoint (#165).
         val cx = when (edge) {
-            0 -> left(p)
-            1 -> left(p) + p.colSpan * cellW
+            0 -> if (active) left(rect) + dragSum.x else left(p)
+            1 -> if (active) left(rect) + rect.colSpan * cellW + dragSum.x else left(p) + p.colSpan * cellW
             else -> left(p) + p.colSpan * cellW / 2
         }
         val cy = when (edge) {
-            2 -> top(p)
-            3 -> top(p) + p.rowSpan * cellH
+            2 -> if (active) top(rect) + dragSum.y else top(p)
+            3 -> if (active) top(rect) + rect.rowSpan * cellH + dragSum.y else top(p) + p.rowSpan * cellH
             else -> top(p) + p.rowSpan * cellH / 2
         }
-        val active = activeEdge == edge
         val grow by animateFloatAsState(
             targetValue = when {
                 active -> 1.45f
@@ -658,21 +663,15 @@ private fun ResizeFrame(
         val tint by animateColorAsState(if (active) accent else Color.White, label = "resizeHandleTint")
         Box(
             Modifier
-                .offset { IntOffset((cx - half).roundToInt(), (cy - half).roundToInt()) }
-                .size(HandleSize)
-                .graphicsLayer {
-                    val s = grow * (0.4f + 0.6f * appear.value)
-                    scaleX = s
-                    scaleY = s
-                    alpha = appear.value.coerceIn(0f, 1f) * if (activeEdge != null && !active) 0.6f else 1f
-                }
-                .background(tint, CircleShape)
+                .offset { IntOffset((cx - halfHit).roundToInt(), (cy - halfHit).roundToInt()) }
+                .size(HandleHitSize)
                 .pointerInput(edge, rect, limits) {
                     var sum = Offset.Zero
                     detectDragGestures(
-                        onDragStart = { sum = Offset.Zero; activeEdge = edge },
+                        onDragStart = { sum = Offset.Zero; dragSum = Offset.Zero; activeEdge = edge },
                         onDragEnd = {
                             activeEdge = null
+                            dragSum = Offset.Zero
                             val next = preview
                             // Back to the saved size; a size that is refused stays there, an accepted one arrives with it.
                             preview = rect
@@ -681,20 +680,35 @@ private fun ResizeFrame(
                         },
                         onDragCancel = {
                             activeEdge = null
+                            dragSum = Offset.Zero
                             preview = rect
                             previewed(rect)
                         },
                     ) { change, amount ->
                         change.consume()
                         sum += amount
-                        val next = WidgetLayout.resizeDrag(rect, edge, sum.x, sum.y, cellW, cellH, limits, columns, rows)
+                        dragSum = sum
+                        val next = WidgetLayout.resizeDrag(rect, edge, sum.x, sum.y, cellW, cellH, limits, columns, rows, preview)
                         if (next != preview) {
                             preview = next
                             previewed(next)
                         }
                     }
                 },
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .size(HandleSize)
+                    .graphicsLayer {
+                        val s = grow * (0.4f + 0.6f * appear.value)
+                        scaleX = s
+                        scaleY = s
+                        alpha = appear.value.coerceIn(0f, 1f) * if (activeEdge != null && !active) 0.6f else 1f
+                    }
+                    .background(tint, CircleShape),
+            )
+        }
     }
 }
 
@@ -849,7 +863,7 @@ internal fun widgetActionsFor(vm: AppListViewModel, surface: WidgetSurface, setO
     onResizeDone = vm::endWidgetResize,
 )
 
-/** The menu of the History and Minimal homes (press and hold an empty spot): change the wallpaper (#145). Widgets are Grid-only. */
+/** The menu of the History home (press and hold an empty spot): change the wallpaper (#145). Widgets are Grid-only. */
 @Composable
 internal fun HistoryHomeMenuDialog(onWallpaper: () -> Unit, dismiss: () -> Unit) {
     LauncherDialog(dismiss) {

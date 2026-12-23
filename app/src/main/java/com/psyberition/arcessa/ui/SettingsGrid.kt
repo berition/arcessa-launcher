@@ -380,8 +380,8 @@ fun buildSettingEntries(
         SettingEntry(
             SettingId.HomeMode, "Home mode", SettingKind.Choice, category = SettingsCategory.Home,
             subtitle = homeModeLabel,
-            description = "What sits above the search bar while you aren't typing. History shows your recent apps, contacts and shortcuts. Grid is a home page you set up yourself: search for something, then press, hold and drag it up there. Minimal shows just your dock and the search bar",
-            keywords = "home screen page mode free arrange arrangement layout grid icons drag place pin desktop classic history minimal",
+            description = "What sits above the search bar while you aren't typing. History shows your recent apps, contacts and shortcuts. Grid is a home page you set up yourself: search for something, then press, hold and drag it up there. Swipe up or tap the search bar to see your history",
+            keywords = "home screen page mode free arrange arrangement layout grid icons drag place pin desktop classic history",
             iconRes = R.drawable.ic_home,
         ),
         grid(SettingsCategory.Home, GridSurface.Home, "Grid size"),
@@ -866,4 +866,7 @@ internal fun switchShape(corners: CardCorners?, outerRight: Boolean, height: Dp)
         AbsoluteRoundedCornerShape(topLeft = outer(corners.topLeft), topRight = round, bottomRight = round, bottomLeft = outer(corners.bottomLeft))
     }
 }
+
+/** Whether Settings should animate the category pager from [currentPage] to [target] (#180). */
+internal fun settingsPagerAnimates(target: Int, currentPage: Int): Boolean = target >= 0 && target != currentPage
 

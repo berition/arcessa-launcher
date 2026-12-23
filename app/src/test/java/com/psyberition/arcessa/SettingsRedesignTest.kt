@@ -12,6 +12,7 @@ import com.psyberition.arcessa.ui.SettingKind
 import com.psyberition.arcessa.ui.buildSettingEntries
 import com.psyberition.arcessa.ui.filterSettings
 import com.psyberition.arcessa.ui.settingsOf
+import com.psyberition.arcessa.ui.settingsPagerAnimates
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -92,7 +93,7 @@ class SettingsRedesignTest {
     fun cardsSurfaceStyleShowsTheCardBackgroundChoice() {
         val auto = all().first { it.id == SettingId.CardBackground }
         assertEquals(SettingsCategory.Cards, auto.category)
-        assertTrue(auto.subtitle.orEmpty().startsWith("Auto"))
+        assertEquals("Adaptive", auto.subtitle)
         assertEquals("Adaptive", all(IconStyle(cardBackground = CardBackground.Adaptive)).first { it.id == SettingId.CardBackground }.subtitle)
     }
 
@@ -120,6 +121,13 @@ class SettingsRedesignTest {
         assertFalse(all().any { it.id == SettingId.ImportExport })
         val rows = all(importExport = true)
         assertEquals(SettingsCategory.System, rows.first { it.id == SettingId.ImportExport }.category)
+    }
+
+    @Test
+    fun settingsPagerAnimatesOnlyWhenTheTargetPageDiffers() {
+        assertTrue(settingsPagerAnimates(target = 2, currentPage = 0))
+        assertFalse(settingsPagerAnimates(target = 1, currentPage = 1))
+        assertFalse(settingsPagerAnimates(target = -1, currentPage = 0))
     }
 
     @Test

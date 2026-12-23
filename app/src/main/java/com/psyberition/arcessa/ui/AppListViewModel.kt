@@ -53,6 +53,7 @@ import com.psyberition.arcessa.data.HistoryStore
 import com.psyberition.arcessa.data.DeviceSettings
 import com.psyberition.arcessa.data.CustomLink
 import com.psyberition.arcessa.data.DockFullPrompt
+import com.psyberition.arcessa.data.DockPages
 import com.psyberition.arcessa.data.DockRows
 import com.psyberition.arcessa.data.HomeGrid
 import com.psyberition.arcessa.data.HomeFolders
@@ -258,10 +259,13 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
      * axis uses its set value (a fixed 4-column dock holds 4 a row, even if 5 fit); only an Auto axis uses
      * what fits (columns) or what the screen allows (rows).
      */
-    fun favoriteCapacity(): Int = DockRows.capacity(
-        // Dynamic ignores the fixed columns: a row holds what fits.
-        if (repository.dockDynamic.value) favoriteRowCapacity() else dockColumns(repository.gridSettings.value[GridSurface.Dock]),
-        dockRowsNow(),
+    fun favoriteCapacity(): Int = DockPages.addCapacity(
+        DockRows.capacity(
+            // Dynamic ignores the fixed columns: a row holds what fits.
+            if (repository.dockDynamic.value) favoriteRowCapacity() else dockColumns(repository.gridSettings.value[GridSurface.Dock]),
+            dockRowsNow(),
+        ),
+        repository.dockPages.value,
     )
 
     /** The dock's rows as chosen in Settings > Grid size (the screen may allow fewer; see [dockRowsMax]). */

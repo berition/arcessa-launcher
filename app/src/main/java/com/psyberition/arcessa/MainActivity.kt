@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -53,7 +54,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
-import com.psyberition.arcessa.ui.gridIconSize
 import com.psyberition.arcessa.ui.dockHeight
 import com.psyberition.arcessa.ui.TagBannerHeight
 import androidx.compose.ui.platform.LocalContext
@@ -152,6 +152,7 @@ import com.psyberition.arcessa.ui.withBorder
 import com.psyberition.arcessa.ui.SurfaceStyleDialog
 import com.psyberition.arcessa.ui.DockOrderDialog
 import com.psyberition.arcessa.ui.HomeModeDialog
+import com.psyberition.arcessa.ui.settingsPagerAnimates
 import com.psyberition.arcessa.ui.DockFullSnackbar
 import com.psyberition.arcessa.data.GridEnv
 import com.psyberition.arcessa.data.GridSize
@@ -892,9 +893,9 @@ class MainActivity : FragmentActivity() {
                 val tutorialFavoritesList by viewModel.favorites.collectAsState()
                 val tutorialDockSpec = tutorialGrid[com.psyberition.arcessa.data.GridSurface.Dock]
                 val tutorialIconSize = if (iconStyle.large) CardIconSizeLarge else CardIconSize
-                val tutorialDockIcon = com.psyberition.arcessa.data.GridSize.clamp(
-                    tutorialDockSpec.columns, LocalConfiguration.current.smallestScreenWidthDp,
-                )?.let { gridIconSize(tutorialIconSize, it) } ?: tutorialIconSize
+                val tutorialDockIcon = tutorialIconSize * com.psyberition.arcessa.data.GridSize.dockIconScale(
+                    tutorialDockSpec.columns,
+                )
                 val tutorialDock = if (page == Page.Home && tutorialFavoritesList.isNotEmpty()) {
                     dockHeight(tutorialDockIcon, tutorialDockSpec.labels, tutorialDockRows) + DockGap
                 } else 0.dp
@@ -1079,11 +1080,10 @@ private fun SettingsScreen(
     val drawerExcludeFavorites by viewModel.drawerExcludeFavorites.collectAsState()
     val dockDynamic by viewModel.dockDynamic.collectAsState()
     val dockPagesOn by viewModel.dockPages.collectAsState()
-    // The category dock's icons take the favorites dock's icon size (#164): shrunk for a chosen dock column
-    // count, unless the dock is Dynamic, exactly as LauncherPages sizes the favorites dock.
-    val categoryDockSlots = if (dockDynamic) null else GridSize.clamp(gridSettings[GridSurface.Dock].columns, smallestWidth)
+    // The category dock's icons take the favorites dock's Auto icon size (#164, #190). A chosen dock
+    // column count does not shrink them.
     val categoryDockBaseIcon = if (style.large) CardIconSizeLarge else CardIconSize
-    val categoryDockIconSize = categoryDockSlots?.let { gridIconSize(categoryDockBaseIcon, it) } ?: categoryDockBaseIcon
+    val categoryDockIconSize = categoryDockBaseIcon * GridSize.dockIconScale()
     val surfaces = remember(surfaceStyle, surfaceCustomColor, surfaceBorder, areaSurfaces, customCardColor) {
         SurfaceChoices(surfaceStyle, surfaceCustomColor, surfaceBorder, areaSurfaces)
     }
@@ -1123,14 +1123,20 @@ private fun SettingsScreen(
 
     // The search-options dialog is its own window and handles Back itself.
     BackHandler(onBack = onBack)
-    LaunchedEffect(query) { gridState.scrollToItem(0) }
+    val categoryListStates = remember { SettingsCategory.entries.associate { it.id to LazyListState() } }
+    LaunchedEffect(query) {
+        gridState.scrollToItem(0)
+        categoryListStates.values.forEach { it.scrollToItem(0) }
+    }
     // Opened from a prompt (the dock is full): scroll to the row it names, then forget it.
     val settingsFocus by viewModel.settingsFocus.collectAsState()
     LaunchedEffect(settingsFocus, visible) {
         val target = settingsFocus ?: return@LaunchedEffect
         all.firstOrNull { it.id == target }?.let { if (query.isBlank() && it.category != browse) browseId = it.category.id }
         val index = visible.indexOfFirst { it.id == target }
-        if (index >= 0) gridState.scrollToItem(index)
+        if (index >= 0) {
+            if (query.isBlank()) categoryListStates[browse.id]?.scrollToItem(index) else gridState.scrollToItem(index)
+        }
         if (index >= 0 || query.isNotBlank()) viewModel.consumeSettingsFocus()
     }
 
@@ -1653,13 +1659,22 @@ private fun SettingsScreen(
             }
             LaunchedEffect(browse) {
                 val target = categories.indexOf(browse)
-                if (target >= 0 && target != pager.currentPage && !pager.isScrollInProgress) pager.animateScrollToPage(target)
+                // Always animate: skipping while a scroll is in progress left the next tap to jump (#180).
+                if (settingsPagerAnimates(target, pager.currentPage)) pager.animateScrollToPage(target)
             }
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), reverseLayout = HandOrder.mirrored(leftHanded), key = { categories[it].id }) { page ->
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize(),
+                reverseLayout = HandOrder.mirrored(leftHanded),
+                beyondViewportPageCount = 1,
+                key = { categories[it].id },
+            ) { page ->
+                // Each category keeps its own list state. Swapping in the shared state at the halfway
+                // point of a swipe reset the outgoing page and jumped the incoming one (#180).
                 SettingsList(
                     entries = remember(all, categories[page]) { settingsOf(all, categories[page]) },
                     handlers = handlers,
-                    state = if (page == pager.currentPage) gridState else rememberLazyListState(),
+                    state = categoryListStates.getValue(categories[page].id),
                     modifier = frost,
                     contentPadding = padding,
                     columns = settingsColumns,

@@ -220,7 +220,13 @@ class AppRepository(
                 putBoolean(HomeModeMigration.PREF_MIGRATED, true)
             }.apply()
         }
-        return HomeMode.fromId(prefs.getString(PREF_HOME_MODE, null))
+        val saved = prefs.getString(PREF_HOME_MODE, null)
+        val mode = HomeMode.fromId(saved)
+        // Minimal is gone: a saved Minimal mode is stored as Grid so later launches stay on Grid (#188).
+        if (saved == HomeMode.LEGACY_MINIMAL_ID) {
+            prefs.edit().putString(PREF_HOME_MODE, mode.id).apply()
+        }
+        return mode
     }
 
     /** Whether a new install's first Grid page still has to be seeded. */

@@ -1,10 +1,16 @@
 package com.psyberition.arcessa
 
 import androidx.compose.ui.unit.dp
+import com.psyberition.arcessa.ui.CardCornerRadius
 import com.psyberition.arcessa.ui.CardSpacing
 import com.psyberition.arcessa.ui.CategoryDockGap
 import com.psyberition.arcessa.ui.DockGap
+import com.psyberition.arcessa.ui.HomePageDotHit
+import com.psyberition.arcessa.ui.HomePageDotSize
 import com.psyberition.arcessa.ui.HomePageDotsHeight
+import com.psyberition.arcessa.ui.HomePageDotsSidePadding
+import com.psyberition.arcessa.ui.PageIndicatorSideIndent
+import com.psyberition.arcessa.ui.SearchBarSideMargin
 import com.psyberition.arcessa.ui.dockSpace
 import com.psyberition.arcessa.ui.pageIndicatorGap
 import com.psyberition.arcessa.ui.dockDotsBeforeHomeDots
@@ -53,6 +59,11 @@ class PageIndicatorLayoutTest {
     @Test fun indicatorsSitOnTheThumbSide() {
         assertTrue(pageIndicatorOnLeft(leftHanded = true))
         assertFalse(pageIndicatorOnLeft(leftHanded = false))
+    }
+
+    @Test fun dotsStartWhereTheDrawerButtonCornerRoundingEnds() {
+        assertEquals(SearchBarSideMargin + CardCornerRadius, PageIndicatorSideIndent)
+        assertEquals(PageIndicatorSideIndent - (HomePageDotHit - HomePageDotSize) / 2, HomePageDotsSidePadding)
     }
 
     @Test fun sharedStripPutsDockDotsClosestToTheThumbCorner() {

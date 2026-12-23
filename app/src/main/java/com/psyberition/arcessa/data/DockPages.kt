@@ -7,8 +7,23 @@ package com.psyberition.arcessa.data
  * A dock that fits stays one page and looks as it did.
  */
 object DockPages {
+    /**
+     * How many dock pages adding a favorite may fill while Dock pages is on. Matches Home's page cap
+     * so a paged dock can grow past one page without being unbounded.
+     */
+    const val MAX_PAGES = 10
+
     /** How many slots one page holds: the dock's [columns] x [rows]. */
     fun pageSize(columns: Int, rows: Int): Int = columns.coerceAtLeast(1) * rows.coerceAtLeast(1)
+
+    /**
+     * How many favorites adding may place. With Dock pages off this is one page ([pageSize]). With
+     * Dock pages on, a favorite past one page goes onto another page, up to [MAX_PAGES].
+     */
+    fun addCapacity(pageSize: Int, pagesEnabled: Boolean): Int {
+        val size = pageSize.coerceAtLeast(1)
+        return if (pagesEnabled) size * MAX_PAGES else size
+    }
 
     /** Whether a dock of [slotCount] slots is split into pages (more slots than one page holds). */
     fun paged(slotCount: Int, pageSize: Int): Boolean = slotCount > pageSize.coerceAtLeast(1)

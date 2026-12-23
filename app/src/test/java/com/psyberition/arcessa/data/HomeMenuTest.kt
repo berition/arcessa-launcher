@@ -12,9 +12,8 @@ class HomeMenuTest {
     }
 
     @Test
-    fun historyAndMinimalOfferWallpaperOnly() {
+    fun historyOffersWallpaperOnly() {
         assertEquals(listOf(HomeMenuItem.Wallpaper), HomeMenu.items(HomeMode.History))
-        assertEquals(listOf(HomeMenuItem.Wallpaper), HomeMenu.items(HomeMode.Minimal))
     }
 
     @Test

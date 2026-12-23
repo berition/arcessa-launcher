@@ -25,7 +25,7 @@ class DockToHomeTest {
         assertEquals(Drop.SETTLE_BACK, DockToHome.drop(homeGrid = true, overHomeCell = false, overDock = false))
     }
 
-    @Test fun historyAndMinimalSnapBackEvenOverWhereHomeWouldBe() {
+    @Test fun historySnapsBackEvenOverWhereHomeWouldBe() {
         assertEquals(Drop.SETTLE_BACK, DockToHome.drop(homeGrid = false, overHomeCell = true, overDock = false))
     }
 
