@@ -391,17 +391,30 @@ fun HistoryScreen(
         val gridHomeShown = freeArrange && ((!(searching || historyOverHome)) || draggingIn)
         val homePageCount = homePages.size.coerceAtLeast(1)
         val homeDotsScope = rememberCoroutineScope()
+        // The favorites dock's page dots (#182), in the same strip, reported by the dock.
+        val dockPages = remember { CategoryDockDotsState() }
+        val dockGroupAcrossPages by viewModel.dockGroupAcrossPages.collectAsState()
+        val homeDotsShown = gridHomeShown && homePageCount > 1
+        val dockDotsShown = !searching && dockPages.count > 1
         ListPageFrame(
             searchBarHeight = searchBarHeight,
             dockHeight = homeDockHeight,
-            pageIndicator = if (gridHomeShown && homePageCount > 1) ({
-                HomePageDots(
-                    count = homePageCount,
-                    current = homePagerState.currentPage,
-                    leftHanded = leftHanded,
-                    onGo = { page -> homeDotsScope.launch { homePagerState.animateScrollToPage(page) } },
-                    onMenu = homePagesActions.onPageMenu,
-                )
+            pageIndicator = if (homeDotsShown || dockDotsShown) ({
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    if (homeDotsShown) HomePageDots(
+                        count = homePageCount,
+                        current = homePagerState.currentPage,
+                        leftHanded = leftHanded,
+                        onGo = { page -> homeDotsScope.launch { homePagerState.animateScrollToPage(page) } },
+                        onMenu = homePagesActions.onPageMenu,
+                        // Both sets of dots in the strip: the Grid home's go to the side away from the thumb.
+                        modifier = if (dockDotsShown) Modifier.align(
+                            if (pageIndicatorOnLeft(leftHanded)) Alignment.CenterEnd else Alignment.CenterStart,
+                        ) else Modifier,
+                    )
+                    // Like the Settings category dock's dots: on the thumb's side (#182).
+                    if (dockDotsShown) CategoryDockDots(dockPages)
+                }
             }) else null,
             dock = {
                 if (searching) {
@@ -424,6 +437,8 @@ fun HistoryScreen(
                     dynamic = dockDynamic,
                     homeToDock = if (freeArrange) homeToDock else null,
                     favoriteCapacity = viewModel.favoriteCapacity(),
+                    groupAcrossPages = dockGroupAcrossPages,
+                    onPages = { count, current -> dockPages.count = count; dockPages.current = current },
                     onDragActive = { dockDragging.value = it },
                     actions = dockActions,
                     iconEpoch = iconEpoch,

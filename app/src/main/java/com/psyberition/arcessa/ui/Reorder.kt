@@ -394,6 +394,15 @@ class ReorderState<K : Any> internal constructor(
      * Where slot number [index] is laid out, in window coordinates (without the drag offset), or null while it
      * isn't laid out. For drawing a dragged card somewhere else, above everything.
      */
+    /** Where the lifted slot's top-left is drawn now (container coordinates), or null while nothing is lifted. */
+    internal val liftedTopLeft: Offset?
+        get() {
+            val key = lifted ?: return null
+            val rect = slotRect(shownKeys.indexOf(key)) ?: return null
+            return if (external) pointer - Offset(rect.centerX, rect.centerY) + Offset(rect.left, rect.top)
+            else pointer - grab
+        }
+
     internal fun slotBoundsInWindow(index: Int): androidx.compose.ui.geometry.Rect? {
         val slot = slotCoords[index]?.takeIf { it.isAttached } ?: return null
         val o = slot.localToWindow(Offset.Zero)

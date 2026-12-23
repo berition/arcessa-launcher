@@ -3,6 +3,11 @@ package com.psyberition.arcessa.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
@@ -19,6 +24,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,9 +53,12 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.psyberition.arcessa.data.DockGrid
+import com.psyberition.arcessa.data.DockPages
 import com.psyberition.arcessa.data.DockRows
 import com.psyberition.arcessa.data.DockSlots
 import com.psyberition.arcessa.data.HandOrder
@@ -72,7 +87,10 @@ import com.psyberition.arcessa.data.SlotMetrics
  * width of the grid with the grid's gaps. Cards next to each other are one group, so corners shared with a card
  * beside, above or below are small and the outer corners large.
  *
- * A dock with more favorites than its columns x rows holds scrolls its top row sideways, opening at the thumb's end.
+ * A dock with more favorites than its columns x rows holds is split into swipeable pages (#182), the way the
+ * Settings category dock is (#164): each page holds columns x rows slots, pages are [CardSpacing] apart, and the
+ * page dots are drawn in the gap under the dock ([onPages]). [groupAcrossPages] carries the grouped corners
+ * across the page boundaries. A dock that fits stays one page, as before.
  */
 @Composable
 fun FavoritesDock(
@@ -118,10 +136,17 @@ fun FavoritesDock(
      * fewer (a 1-row Auto dock and a Dynamic dock draw only their favorites), so they can't say whether it is full.
      */
     favoriteCapacity: Int = Int.MAX_VALUE,
+    /** Settings > Dock > Grouped corners across pages (#164, shared with #182). */
+    groupAcrossPages: Boolean = true,
+    /** Gets the dock's page count and current page whenever they change, for the dots under the dock (#182). */
+    onPages: (count: Int, current: Int) -> Unit = { _, _ -> },
 ) {
     val fromHome = homeToDock
     val content = remember(slotItems) { DockSlots.content(slotItems) }
-    if (content.isEmpty()) return
+    if (content.isEmpty()) {
+        SideEffect { onPages(1, 0) }
+        return
+    }
     val leftHanded = LocalHandedness.current == Handedness.Left
     val grid = remember(content.size, slots, perRow, rows, dynamic) {
         if (dynamic) DockGrid.dynamic(content.size, perRow) else DockGrid.of(content.size, slots, perRow, rows)
@@ -201,38 +226,32 @@ fun FavoritesDock(
     val corners = remember(occupied, cornerCount, columns, rows, leftHanded, dynamic, perRow) {
         if (dynamic) dynamicDockCorners(cornerCount, perRow, leftHanded) else dockSlotCorners(occupied, columns, rows, leftHanded)
     }
+    // Pages (#182): more slots than the dock holds, outside Dynamic (which grows rows instead).
+    val pageSize = DockPages.pageSize(columns, rows)
+    val paged = !dynamic && DockPages.paged(shownKeys.size, pageSize)
+    val pageCount = if (paged) DockPages.pageCount(shownKeys.size, pageSize) else 1
+    val pager = rememberPagerState { pageCount }
+    val pageScope = rememberCoroutineScope()
+    /** Carries the view to the page [key] is on now (after a screen reader Move), when the dock has pages. */
+    fun showPageOf(key: String) {
+        if (!paged) return
+        val i = reorder.shownKeys.indexOf(key)
+        if (i < 0) return
+        val page = DockPages.pageOf(i, pageSize).coerceIn(0, pageCount - 1)
+        if (page != pager.currentPage) pageScope.launch { pager.animateScrollToPage(page) }
+    }
+    val pageOccupied = remember(shownKeys, byKey, incoming) {
+        shownKeys.map { k -> byKey[k] != null && !(incoming != null && k == incoming.key) }
+    }
+    SideEffect { onPages(pageCount, if (paged) pager.currentPage.coerceIn(0, pageCount - 1) else 0) }
+    // The dragged favorite is drawn above the pages (they are clipped), where it was grabbed.
+    if (paged) reorder.hideLifted = { true } else reorder.hideLifted = { false }
     // The rows above the last filled one take no room at rest: they are drawn upwards out of the dock's own height.
     val restHeight = dockHeight(iconSize, labels, frozenRows ?: grid.usedRows)
-    SharedSlotGrid(
-        count = shownKeys.size,
-        columns = columns,
-        maxRows = rows,
-        leftHanded = leftHanded,
-        cellHeight = dockRowHeight(iconSize, labels),
-        sizing = sizing.row,
-        modifier = modifier
-            .fillMaxWidth()
-            .height(restHeight)
-            .wrapContentHeight(Alignment.Bottom, unbounded = true)
-            .zIndex(if (reorder.isBusy) 1f else 0f)
-            .reorderContainer(reorder)
-            .then(
-                if (fromHome == null) Modifier else Modifier
-                    .onGloballyPositioned { fromHome.bounds = it.boundsInWindow() }
-                    .onPlaced { fromHome.report(reorder, keys, favoriteCapacity, reorderEnabled, dynamic, byKey) },
-            ),
-        rowGap = CardSpacing,
-        wrapHeight = true,
-        // At rest the grid is only as tall as the rows drawn (up to the last filled one). Sized by every
-        // slot, it was as tall as all the dock's rows, and its gesture handler covered the invisible rows
-        // above, taking the taps and long-presses on the History (or Grid home) rows behind them (#77).
-        // While a drag is on, every row counts, so the rows above show and take drops.
-        heightRows = if (reorder.isBusy) null else grid.usedRows,
-        scrollOverflow = if (dynamic) null else sizing.scrolling,
-        dynamicRowCapacity = if (dynamic) perRow else null,
-        dynamicSizingCount = frozenCount,
-        slotKey = { shownKeys[it] },
-    ) { index ->
+
+    /** One slot of the dock, global slot [index]; [cornerIndex] indexes [corners] (or [cornerOverride] is used). */
+    @Composable
+    fun DockSlot(index: Int, cornerIndex: Int, cornerOverride: CardCorners? = null) {
         val key = shownKeys[index]
         // While a Home item hovers the dock, its own slot holds its key (it is drawn by Home, under the finger).
         val item = byKey[key]
@@ -240,10 +259,11 @@ fun FavoritesDock(
         if (item == null || incomingHere) {
             // The Home item's landing slot is shown as the outlined slot; Home draws the item under the finger.
             EmptySlot(reorder, index, showing = dragging || incoming != null, target = target == index || incomingHere || (incomingSlot == index && incomingPreview !is HomeToDock.Drop.Place))
-            return@SharedSlotGrid
+            return
         }
         val icon by rememberRenderedIcon(item.iconKey, actions, iconEpoch)
-        val shape = remember(corners.getOrNull(index)) { (corners.getOrNull(index) ?: CardCorners.All).toShape() }
+        val corner = cornerOverride ?: corners.getOrNull(cornerIndex)
+        val shape = remember(corner) { (corner ?: CardCorners.All).toShape() }
         val fill = cardFill(icon)
         GridSlot(
             shape = shape,
@@ -261,7 +281,13 @@ fun FavoritesDock(
                 moveActions = if (!reorder.canReorder) {
                     emptyList()
                 } else {
-                    dockMoveActions(reorder, key, index, columns, shownKeys.size, leftHanded) +
+                    dockMoveActions(reorder, key, index, columns, shownKeys.size, leftHanded).map { action ->
+                        // A Move onto another page carries the view to the page the favorite went to (#182).
+                        if (!paged) action else CustomAccessibilityAction(action.label) {
+                            action.action().also { if (it) showPageOf(key) }
+                        }
+                    } +
+                        (if (paged) dockPageMoveActions(reorder, key, index, shownKeys.size, pageSize, ::showPageOf) else emptyList()) +
                         listOfNotNull(onMoveToHome?.let { move -> CustomAccessibilityAction("Move to Home") { move(item); true } })
                 },
             ),
@@ -295,6 +321,168 @@ fun FavoritesDock(
                 ItemIcon(item, icon, iconSize, badgeAtStart = false, actions, iconEpoch)
             }
         }
+    }
+
+    if (!paged) SharedSlotGrid(
+            count = shownKeys.size,
+            columns = columns,
+            maxRows = rows,
+            leftHanded = leftHanded,
+            cellHeight = dockRowHeight(iconSize, labels),
+            sizing = sizing.row,
+            modifier = modifier
+                .fillMaxWidth()
+                .height(restHeight)
+                .wrapContentHeight(Alignment.Bottom, unbounded = true)
+                .zIndex(if (reorder.isBusy) 1f else 0f)
+                .reorderContainer(reorder)
+                .then(
+                    if (fromHome == null) Modifier else Modifier
+                        .onGloballyPositioned { fromHome.bounds = it.boundsInWindow() }
+                        .onPlaced { fromHome.report(reorder, keys, favoriteCapacity, reorderEnabled, dynamic, byKey) },
+                ),
+            rowGap = CardSpacing,
+            wrapHeight = true,
+            // At rest the grid is only as tall as the rows drawn (up to the last filled one). Sized by every
+            // slot, it was as tall as all the dock's rows, and its gesture handler covered the invisible rows
+            // above, taking the taps and long-presses on the History (or Grid home) rows behind them (#77).
+            // While a drag is on, every row counts, so the rows above show and take drops.
+            heightRows = if (reorder.isBusy) null else grid.usedRows,
+            scrollOverflow = if (dynamic) null else sizing.scrolling,
+            dynamicRowCapacity = if (dynamic) perRow else null,
+            dynamicSizingCount = frozenCount,
+            slotKey = { shownKeys[it] },
+        ) { index ->
+            DockSlot(index, index)
+        }
+    if (paged) {
+        // Resting the dragged favorite on a side edge carries the view to the page next door, as on Home.
+        val edgePx = with(LocalDensity.current) { DockPageEdgeZone.toPx() }
+        LaunchedEffect(pager, leftHanded, edgePx) {
+            snapshotFlow {
+                val point = reorder.dragPoint
+                val size = reorder.containerSize
+                when {
+                    point == null || size == null -> 0
+                    point.x < edgePx -> -1
+                    point.x > size.width - edgePx -> 1
+                    else -> 0
+                }
+            }.distinctUntilChanged().collectLatest { side ->
+                if (side != 0) {
+                    delay(DOCK_PAGE_EDGE_DWELL_MILLIS)
+                    val pages = pager.pageCount
+                    DockPages.edgeTarget(pager.currentPage, side, pages, leftHanded)?.let {
+                        pager.animateScrollToPage(it)
+                        // The pages moved under the still finger: take the slot now under it as the target.
+                        reorder.dragPoint?.let(reorder::dragTo)
+                    }
+                }
+            }
+        }
+        // A Home item dragged onto the dock and rested on a side edge carries the view to the page next door too.
+        val fromHomePoint = fromHome?.windowPoint?.takeIf { incoming != null }
+        LaunchedEffect(pager, leftHanded, edgePx, fromHomePoint) {
+            val point = fromHomePoint
+            val b = fromHome?.bounds
+            if (point == null || b == null) return@LaunchedEffect
+            val side = when {
+                point.x < b.left + edgePx -> -1
+                point.x > b.right - edgePx -> 1
+                else -> 0
+            }
+            if (side == 0) return@LaunchedEffect
+            delay(DOCK_PAGE_EDGE_DWELL_MILLIS)
+            DockPages.edgeTarget(pager.currentPage, side, pager.pageCount, leftHanded)?.let { next ->
+                pager.animateScrollToPage(next)
+                fromHome?.refreshHover()
+            }
+        }
+        Box(
+            modifier
+                .fillMaxWidth()
+                .height(restHeight)
+                .zIndex(if (reorder.isBusy) 1f else 0f)
+                .reorderContainer(reorder)
+                .then(
+                    if (fromHome == null) Modifier else Modifier
+                        .onGloballyPositioned { fromHome.bounds = it.boundsInWindow() }
+                        .onPlaced { fromHome.report(reorder, keys, favoriteCapacity, reorderEnabled, dynamic, byKey) },
+                ),
+        ) {
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize().clipToBounds(),
+                reverseLayout = !leftHanded,
+                pageSpacing = CardSpacing,
+                beyondViewportPageCount = pageCount,
+                userScrollEnabled = pageCount > 1 && !reorder.isBusy,
+                key = { it },
+            ) { page ->
+                val pageSlots = DockPages.slotsOf(page, shownKeys.size, pageSize)
+                val pageCorners = dockGridPageCorners(pageOccupied, columns, rows, page, leftHanded, groupAcrossPages)
+                SharedSlotGrid(
+                    count = pageSlots.count(),
+                    columns = columns,
+                    maxRows = rows,
+                    leftHanded = leftHanded,
+                    cellHeight = dockRowHeight(iconSize, labels),
+                    sizing = sizing.row,
+                    modifier = Modifier.fillMaxSize(),
+                    rowGap = CardSpacing,
+                    wrapHeight = true,
+                    heightRows = if (reorder.isBusy) null else rows,
+                    slotKey = { shownKeys[pageSlots.first + it] },
+                ) { local ->
+                    DockSlot(pageSlots.first + local, local, pageCorners.getOrNull(local))
+                }
+            }
+            // The dragged favorite, drawn here so the clipped pages never hide it when it crosses to another page.
+            val liftedKey = reorder.liftedKey
+            val liftedAt = reorder.liftedTopLeft
+            val liftedItem = liftedKey?.let { byKey[it] }
+            if (liftedKey != null && liftedAt != null && liftedItem != null) {
+                val origin = shownKeys.indexOf(liftedKey).coerceAtLeast(0)
+                val originPage = DockPages.pageOf(origin, pageSize)
+                val shape = remember(origin, pageOccupied, columns, rows, leftHanded, groupAcrossPages) {
+                    dockGridPageCorners(pageOccupied, columns, rows, originPage, leftHanded, groupAcrossPages)
+                        .getOrNull(origin - originPage * pageSize) ?: CardCorners.All
+                }.toShape()
+                val bounds = reorder.slotBoundsInWindow(origin)
+                val density = LocalDensity.current
+                val w = bounds?.let { with(density) { it.width.toDp() } }
+                val h = dockRowHeight(iconSize, labels)
+                val icon by rememberRenderedIcon(liftedItem.iconKey, actions, iconEpoch)
+                val fill = cardFill(icon)
+                val micro = folderShowsMicroCards(liftedItem)
+                Box(
+                    Modifier
+                        .zIndex(3f)
+                        .offset { IntOffset(liftedAt.x.roundToInt(), liftedAt.y.roundToInt()) }
+                        .then(if (w != null) Modifier.size(w, h) else Modifier.size(h))
+                        .graphicsLayer {
+                            scaleX = 1.08f
+                            scaleY = 1.08f
+                            shadowElevation = 14.dp.toPx()
+                            this.shape = shape
+                        }
+                        .clip(shape)
+                        .then(if (micro) Modifier else Modifier.cardSurface(fill.fill, shape, fill.border)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (liftedItem is FolderItem && micro) {
+                        FolderMicroCardsView(liftedItem, actions, iconEpoch)
+                    } else DockCell(
+                        liftedItem.label, labels, fill,
+                        iconOnRight = NameTags.sideIconOnRight(
+                            columns, HomeGrid.cellOf(origin, columns.coerceAtLeast(1), leftHanded).column, leftHanded,
+                        ),
+                    ) {
+                        ItemIcon(liftedItem, icon, iconSize, badgeAtStart = false, actions, iconEpoch)
+                    }
+                }
+            }
+    }
     }
 }
 
@@ -408,6 +596,34 @@ private fun dockMoveActions(
     CustomAccessibilityAction(move.label) { state.moveBy(key, move.target - index) }
 }
 
+/**
+ * The screen reader's page moves for a favorite at logical [index] of a paged dock (#182): "Move to previous page"
+ * and "Move to next page" put it in the same place on that page (that page's last slot when it is shorter), and
+ * [showPageOf] carries the view there.
+ */
+private fun dockPageMoveActions(
+    state: ReorderState<String>,
+    key: String,
+    index: Int,
+    count: Int,
+    pageSize: Int,
+    showPageOf: (String) -> Unit,
+): List<CustomAccessibilityAction> {
+    val page = DockPages.pageOf(index, pageSize)
+    val pages = DockPages.pageCount(count, pageSize)
+    return listOfNotNull(
+        if (page > 0) "Move to previous page" to -1 else null,
+        if (page < pages - 1) "Move to next page" to 1 else null,
+    ).map { (label, delta) ->
+        CustomAccessibilityAction(label) {
+            val target = DockPages.samePlaceOnPage(index, delta, count, pageSize) ?: return@CustomAccessibilityAction false
+            val moved = state.moveBy(key, target - index)
+            if (moved) showPageOf(key)
+            moved
+        }
+    }
+}
+
 /** The height of a dock of [rows] rows (see [dockRowHeight]), with the gaps between them. */
 @Composable
 fun dockHeight(iconSize: Dp, labels: Boolean, rows: Int): Dp {
@@ -421,6 +637,10 @@ fun dockHeight(iconSize: Dp, labels: Boolean, rows: Int): Dp {
 fun dockRowHeight(iconSize: Dp, labels: Boolean): Dp = cardHeight(iconSize)
 
 internal val DockLabelSpacing = 8.dp
+
+/** How close to a side a dragged favorite has to be, and for how long, to be carried to the page next door (#182). */
+private val DockPageEdgeZone = 28.dp
+private const val DOCK_PAGE_EDGE_DWELL_MILLIS = 550L
 
 /**
  * The search apps bar: while the search pill has text it takes the favorites dock's place, same
@@ -488,6 +708,10 @@ class HomeToDockTarget {
     var hover by mutableStateOf<HomeHover?>(null)
         internal set
 
+    /** Where the finger dragging a Home item was last seen (window coordinates), while it is over the dock. */
+    internal var windowPoint by mutableStateOf<Offset?>(null)
+        private set
+
     internal var state: ReorderState<String>? = null
     internal var keys: List<String> = emptyList()
     internal var capacity = Int.MAX_VALUE
@@ -520,10 +744,19 @@ class HomeToDockTarget {
 
     /** The finger dragging Home item [item] ([key] on Home) moved to [windowPoint]. */
     fun moved(key: String, item: HomeItem, windowPoint: Offset) {
-        hover = if (contains(windowPoint)) HomeHover(key, item, slotAt(windowPoint)) else null
+        val over = contains(windowPoint)
+        this.windowPoint = if (over) windowPoint else null
+        hover = if (over) HomeHover(key, item, slotAt(windowPoint)) else null
     }
 
-    fun clear() { hover = null }
+    /** Works out the hovered slot again where the finger is, after the dock's pages moved under it (#182). */
+    internal fun refreshHover() {
+        val h = hover ?: return
+        val point = windowPoint ?: return
+        hover = HomeHover(h.key, h.item, slotAt(point))
+    }
+
+    fun clear() { hover = null; windowPoint = null }
 
     /**
      * Home item [item] was let go at [windowPoint] ([cancel] when the gesture was cut short). True when the dock
@@ -534,6 +767,7 @@ class HomeToDockTarget {
         val over = !cancel && contains(windowPoint)
         val slot = if (over) slotAt(windowPoint) else null
         hover = null
+        this.windowPoint = null
         if (!over) return false
         val slots = keys.map { k -> k.takeUnless(::isDockEmptyKey) }
         return when (val drop = HomeToDock.drop(slots, key, slot, canReorder, dynamic, capacity)) {
