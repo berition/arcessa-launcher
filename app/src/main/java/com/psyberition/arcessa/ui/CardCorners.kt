@@ -205,3 +205,44 @@ fun searchBarCorners(part: SearchBarPart, leftHanded: Boolean = false) =
 /** The shape of the search pill or its round button, with [searchBarCorners] applied. */
 fun searchBarShape(part: SearchBarPart, leftHanded: Boolean = false): Shape =
     searchBarCorners(part, leftHanded).toShape()
+
+/**
+ * Grouped corners for cards split into swipeable dock pages (#164, shared with the favorites dock pages of #182).
+ *
+ * Every page is a row of [slots] positions, and a page with fewer cards keeps them against the thumb side, so
+ * its cards next to the neighbouring page (towards the thumb) stay at the page boundary. Within a page, cards
+ * next to each other share small corners, as on the favorites dock. With [groupAcrossPages] on, the cards on
+ * either side of a page boundary count the facing card of the next page as a neighbour too, so the inner edges
+ * there stay small; off, each page keeps its own large outer corners at the boundary.
+ *
+ * Returns the corners of page [page]'s cards in drawing order (left to right), for pages swiped sideways with
+ * the next page on the side away from the thumb.
+ */
+fun dockPageCorners(
+    pageCounts: List<Int>,
+    slots: Int,
+    page: Int,
+    leftHanded: Boolean,
+    groupAcrossPages: Boolean,
+): List<CardCorners> {
+    val cols = slots.coerceAtLeast(1)
+    val count = pageCounts.getOrElse(page) { 0 }.coerceIn(0, cols)
+    // Drawing columns this page's cards fill: from the left for left-handed, from the right otherwise.
+    val first = if (leftHanded) 0 else cols - count
+    fun filled(p: Int, column: Int): Boolean {
+        if (p !in pageCounts.indices || column !in 0 until cols) return false
+        val n = pageCounts[p].coerceIn(0, cols)
+        val start = if (leftHanded) 0 else cols - n
+        return column in start until start + n
+    }
+    // The page drawn to the left / right of this one.
+    val leftPage = if (leftHanded) page - 1 else page + 1
+    val rightPage = if (leftHanded) page + 1 else page - 1
+    return (first until first + count).map { column ->
+        val left = (column > 0 && filled(page, column - 1)) ||
+            (column == 0 && groupAcrossPages && filled(leftPage, cols - 1))
+        val right = (column < cols - 1 && filled(page, column + 1)) ||
+            (column == cols - 1 && groupAcrossPages && filled(rightPage, 0))
+        cardCorners(above = false, below = false, left = left, right = right)
+    }
+}

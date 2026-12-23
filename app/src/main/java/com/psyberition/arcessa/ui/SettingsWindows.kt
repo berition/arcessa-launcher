@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -68,8 +69,10 @@ import com.psyberition.arcessa.data.SurfaceStyle
 import com.psyberition.arcessa.data.TypedCount
 import com.psyberition.arcessa.update.Distribution
 
-/** The category dock's icons: the size of the dock's app icons, Large icons included (#86, #135). */
-private fun categoryIconSize(iconStyle: IconStyle): Dp = if (iconStyle.large) CardIconSizeLarge else CardIconSize
+/**
+ * The category dock's icons: the size of the app icons on the favorites dock (#86, #135, #164). That is
+ * [dockIconSize], which already follows Large icons and shrinks with a chosen dock column count.
+ */
 
 /** Gap between category buttons: the gap between dock cards. */
 private val CategoryGap = CardSpacing
@@ -81,7 +84,7 @@ private val DotsHeight = 10.dp
  * in the gap under it, between the dock and the search bar (#149).
  */
 @Composable
-fun categoryDockHeight(iconStyle: IconStyle): Dp = dockRowHeight(categoryIconSize(iconStyle), false) + 4.dp
+fun categoryDockHeight(dockIconSize: Dp): Dp = dockRowHeight(dockIconSize, false) + 4.dp
 
 /**
  * The gap under the category dock: the usual [DockGap] plus the strip its page dots left, so the buttons stay
@@ -97,6 +100,10 @@ internal val CategoryDockGap = DockGap + DotsHeight
  * page dots in the gap under the dock ([CategoryDockDots]). [dots] gets the page count and the current page
  * whenever they change. [selected] are drawn
  * highlighted: the category being browsed, or the filters of an active search.
+ *
+ * The cards look like the favorites dock's (#164): grouped corners within a page, [dockIconSize] icons, and
+ * pages [CardSpacing] apart. [groupAcrossPages] (Settings > Dock) carries the grouped corners across the page
+ * boundaries too.
  */
 @Composable
 fun CategoryDockBar(
@@ -106,6 +113,8 @@ fun CategoryDockBar(
     pager: PagerState,
     dots: CategoryDockDotsState,
     iconStyle: IconStyle = IconStyle(),
+    dockIconSize: Dp = if (iconStyle.large) CardIconSizeLarge else CardIconSize,
+    groupAcrossPages: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val leftHanded = LocalHandedness.current == Handedness.Left
@@ -114,9 +123,12 @@ fun CategoryDockBar(
         val width = with(density) { maxWidth.toPx() }
         val gap = with(density) { CategoryGap.toPx() }
         val screenWidthDp = maxWidth.value + SearchBarSideMargin.value * 2
-        val iconDp = categoryIconSize(iconStyle).value
-        val pages = remember(screenWidthDp, iconDp) { CategoryDock.pages(CategoryDock.perPage(screenWidthDp, iconDp)) }
-        val buttonHeight = dockRowHeight(categoryIconSize(iconStyle), false)
+        // How many fit a page stays what fits one dock row at the full icon size, as the dock's Auto columns.
+        val fitIconDp = (if (iconStyle.large) CardIconSizeLarge else CardIconSize).value
+        val pages = remember(screenWidthDp, fitIconDp) { CategoryDock.pages(CategoryDock.perPage(screenWidthDp, fitIconDp)) }
+        val buttonHeight = dockRowHeight(dockIconSize, false)
+        val pageCounts = remember(pages) { pages.map { it.size } }
+        val slots = pages.firstOrNull()?.size ?: 1
         val buttonWidth = with(density) { CategoryDock.buttonWidth(width, gap, pages).toDp() }
         val currentPage = pager.currentPage
         SideEffect {
@@ -126,14 +138,24 @@ fun CategoryDockBar(
         LaunchedEffect(focus, pages) {
             if (focus != null) pager.animateScrollToPage(CategoryDock.pageOf(pages, focus))
         }
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().height(buttonHeight), reverseLayout = !leftHanded) { index ->
+        // Pages are one card gap apart, like the cards within a page (#164).
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.fillMaxWidth().height(buttonHeight),
+            reverseLayout = !leftHanded,
+            pageSpacing = CategoryGap,
+        ) { index ->
                 val page = pages[index]
+                val corners = dockPageCorners(pageCounts, slots, index, leftHanded, groupAcrossPages)
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(CategoryGap, if (leftHanded) Alignment.Start else Alignment.End),
                 ) {
-                    for (category in HandOrder.arrange(page, leftHanded)) {
-                        CategoryButton(category, category in selected, buttonWidth, buttonHeight, iconStyle) { onTap(category) }
+                    for ((position, category) in HandOrder.arrange(page, leftHanded).withIndex()) {
+                        val shape = (corners.getOrNull(position) ?: CardCorners.All).toShape()
+                        CategoryButton(category, category in selected, buttonWidth, buttonHeight, iconStyle, dockIconSize, shape) {
+                            onTap(category)
+                        }
                     }
                 }
             }
@@ -172,12 +194,20 @@ fun CategoryDockDots(dots: CategoryDockDotsState, modifier: Modifier = Modifier)
 }
 
 @Composable
-private fun CategoryButton(category: SettingsCategory, selected: Boolean, width: Dp, buttonHeight: Dp, iconStyle: IconStyle, onClick: () -> Unit) {
+private fun CategoryButton(
+    category: SettingsCategory,
+    selected: Boolean,
+    width: Dp,
+    buttonHeight: Dp,
+    iconStyle: IconStyle,
+    iconSize: Dp,
+    shape: Shape,
+    onClick: () -> Unit,
+) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val iconSize = categoryIconSize(iconStyle)
     // Drawn by the app icon renderer, so the Icon shape (and Adaptive's glyph-only System shape) apply as on app cards.
-    val icon = remember(category, iconStyle, density.density) {
+    val icon = remember(category, iconStyle, iconSize, density.density) {
         val sizePx = with(density) { iconSize.roundToPx() }
         ContextCompat.getDrawable(context, categoryIconRes(category))?.let {
             runCatching { IconShaper(context.resources).render(it, sizePx, iconStyle, category.ordinal) }.getOrNull()
@@ -185,7 +215,6 @@ private fun CategoryButton(category: SettingsCategory, selected: Boolean, width:
     }
     // The card background choice (Surface style, Adaptive, Custom color, ...), as on app cards.
     val card = cardFill(icon)
-    val shape = RoundedCornerShape(CardCornerRadius)
     Box(
         Modifier
             .size(width = width, height = buttonHeight)

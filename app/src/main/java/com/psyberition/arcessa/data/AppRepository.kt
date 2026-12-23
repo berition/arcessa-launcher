@@ -347,6 +347,18 @@ class AppRepository(
         prefs.edit().putBoolean(PREF_DOCK_DYNAMIC, on).apply()
     }
 
+    /**
+     * Dock > Grouped corners across pages (#164): whether the grouped corners of dock cards carry on across the
+     * boundary between two dock pages (Settings category dock, and the favorites dock pages of #182). On by default.
+     */
+    private val _dockGroupAcrossPages = MutableStateFlow(prefs.getBoolean(PREF_DOCK_GROUP_ACROSS_PAGES, true))
+    val dockGroupAcrossPages: StateFlow<Boolean> = _dockGroupAcrossPages.asStateFlow()
+
+    fun setDockGroupAcrossPages(on: Boolean) {
+        _dockGroupAcrossPages.value = on
+        prefs.edit().putBoolean(PREF_DOCK_GROUP_ACROSS_PAGES, on).apply()
+    }
+
     /** Drawer > Exclude favorites (1.6): leaves dock favorites out of the app drawer. Off by default. */
     private val _drawerExcludeFavorites = MutableStateFlow(prefs.getBoolean(PREF_DRAWER_EXCLUDE_FAVORITES, false))
     val drawerExcludeFavorites: StateFlow<Boolean> = _drawerExcludeFavorites.asStateFlow()
@@ -923,6 +935,7 @@ class AppRepository(
         const val PREF_SURFACE_STYLE = "surface_style"
         const val PREF_DRAWER_EXCLUDE_FAVORITES = "drawer_exclude_favorites"
         const val PREF_DOCK_DYNAMIC = "dock_dynamic"
+        const val PREF_DOCK_GROUP_ACROSS_PAGES = "dock_group_across_pages"
         const val PREF_ADD_NEW_APPS = "add_new_apps_to_history"
         const val PREF_SEEN_PACKAGES = "seen_launchable_packages"
 
