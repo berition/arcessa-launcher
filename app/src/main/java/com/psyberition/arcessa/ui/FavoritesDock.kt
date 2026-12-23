@@ -140,6 +140,13 @@ fun FavoritesDock(
     groupAcrossPages: Boolean = true,
     /** Gets the dock's page count and current page whenever they change, for the dots under the dock (#182). */
     onPages: (count: Int, current: Int) -> Unit = { _, _ -> },
+    /**
+     * Dock > Dock pages (#182): pages when the dock overflows. Separate from [dynamic]; with both on, each page
+     * holds [pageRows] rows of Dynamic-sized cards. Off, a Dynamic dock grows rows and any other scrolls its top row.
+     */
+    pagesEnabled: Boolean = true,
+    /** The dock's rows (Settings > Grid size > Dock), which a page holds. For a Dynamic dock [rows] is what it draws. */
+    pageRows: Int = rows,
 ) {
     val fromHome = homeToDock
     val content = remember(slotItems) { DockSlots.content(slotItems) }
@@ -226,9 +233,13 @@ fun FavoritesDock(
     val corners = remember(occupied, cornerCount, columns, rows, leftHanded, dynamic, perRow) {
         if (dynamic) dynamicDockCorners(cornerCount, perRow, leftHanded) else dockSlotCorners(occupied, columns, rows, leftHanded)
     }
-    // Pages (#182): more slots than the dock holds, outside Dynamic (which grows rows instead).
-    val pageSize = DockPages.pageSize(columns, rows)
-    val paged = !dynamic && DockPages.paged(shownKeys.size, pageSize)
+    // Pages (#182): more slots than the dock holds, when Dock pages is on. A Dynamic dock pages too then, each page
+    // holding [pageRows] rows of [perRow] cards with Dynamic sizing; otherwise it grows rows instead.
+    val rowsPerPage = if (dynamic) pageRows else rows
+    val pageSize = DockPages.pageSize(if (dynamic) perRow else columns, rowsPerPage)
+    val paged = DockPages.paged(pagesEnabled, shownKeys.size, pageSize)
+    // Dynamic with pages: how many slots each page's rows are sized by while a drag holds the sizes from before pickup.
+    val restPages = if (dynamic) DockGrid.dynamic(restCount[0], perRow).slotCount else 0
     val pageCount = if (paged) DockPages.pageCount(shownKeys.size, pageSize) else 1
     val pager = rememberPagerState { pageCount }
     val pageScope = rememberCoroutineScope()
@@ -247,7 +258,9 @@ fun FavoritesDock(
     // The dragged favorite is drawn above the pages (they are clipped), where it was grabbed.
     if (paged) reorder.hideLifted = { true } else reorder.hideLifted = { false }
     // The rows above the last filled one take no room at rest: they are drawn upwards out of the dock's own height.
-    val restHeight = dockHeight(iconSize, labels, frozenRows ?: grid.usedRows)
+    val restRows = frozenRows ?: grid.usedRows
+    // Dynamic with pages: a page holds at most [pageRows] rows, so the dock never grows past them.
+    val restHeight = dockHeight(iconSize, labels, if (dynamic && paged) minOf(restRows, rowsPerPage) else restRows)
 
     /** One slot of the dock, global slot [index]; [cornerIndex] indexes [corners] (or [cornerOverride] is used). */
     @Composable
@@ -425,21 +438,27 @@ fun FavoritesDock(
                 key = { it },
             ) { page ->
                 val pageSlots = DockPages.slotsOf(page, shownKeys.size, pageSize)
-                val pageCorners = dockGridPageCorners(pageOccupied, columns, rows, page, leftHanded, groupAcrossPages)
+                val pageCountOnPage = pageSlots.count()
+                val pageCorners = if (dynamic) {
+                    dynamicDockCorners(pageCountOnPage, perRow, leftHanded)
+                } else dockGridPageCorners(pageOccupied, columns, rows, page, leftHanded, groupAcrossPages)
                 SharedSlotGrid(
-                    count = pageSlots.count(),
+                    count = pageCountOnPage,
                     columns = columns,
-                    maxRows = rows,
+                    maxRows = rowsPerPage,
                     leftHanded = leftHanded,
                     cellHeight = dockRowHeight(iconSize, labels),
                     sizing = sizing.row,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = if (dynamic) Modifier.fillMaxSize().wrapContentHeight(Alignment.Bottom) else Modifier.fillMaxSize(),
                     rowGap = CardSpacing,
                     wrapHeight = true,
-                    heightRows = if (reorder.isBusy) null else rows,
+                    // A Dynamic page is as tall as the rows it draws, at the bottom, like the Dynamic dock.
+                    heightRows = if (dynamic || reorder.isBusy) null else rows,
+                    dynamicRowCapacity = if (dynamic) perRow else null,
+                    dynamicSizingCount = if (dynamic && reorder.isBusy) DockPages.slotsOf(page, restPages, pageSize).count() else null,
                     slotKey = { shownKeys[pageSlots.first + it] },
                 ) { local ->
-                    DockSlot(pageSlots.first + local, local, pageCorners.getOrNull(local))
+                    DockSlot(pageSlots.first + local, if (dynamic) pageSlots.first + local else local, pageCorners.getOrNull(local))
                 }
             }
             // The dragged favorite, drawn here so the clipped pages never hide it when it crosses to another page.
@@ -449,8 +468,12 @@ fun FavoritesDock(
             if (liftedKey != null && liftedAt != null && liftedItem != null) {
                 val origin = shownKeys.indexOf(liftedKey).coerceAtLeast(0)
                 val originPage = DockPages.pageOf(origin, pageSize)
-                val shape = remember(origin, pageOccupied, columns, rows, leftHanded, groupAcrossPages) {
-                    dockGridPageCorners(pageOccupied, columns, rows, originPage, leftHanded, groupAcrossPages)
+                val shape = remember(origin, pageOccupied, columns, rows, leftHanded, groupAcrossPages, dynamic, perRow) {
+                    if (dynamic) {
+                        dynamicDockCorners(DockPages.slotsOf(originPage, shownKeys.size, pageSize).count(), perRow, leftHanded)
+                            .getOrNull(origin - originPage * pageSize) ?: CardCorners.All
+                    }
+                    else dockGridPageCorners(pageOccupied, columns, rows, originPage, leftHanded, groupAcrossPages)
                         .getOrNull(origin - originPage * pageSize) ?: CardCorners.All
                 }.toShape()
                 val bounds = reorder.slotBoundsInWindow(origin)

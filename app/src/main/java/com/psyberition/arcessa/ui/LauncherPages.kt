@@ -130,6 +130,8 @@ fun HistoryScreen(
     val dockSpec = grid[GridSurface.Dock]
     // Dynamic (#74): the fixed grid is ignored and the cards share the width (see DockGrid.dynamic).
     val dockDynamic by viewModel.dockDynamic.collectAsState()
+    // Dock > Dock pages (#182), separate from Dynamic. With both on, each page holds dockRows rows of Dynamic cards.
+    val dockPagesOn by viewModel.dockPages.collectAsState()
     val dockSlots = if (dockDynamic) null else GridSize.clamp(dockSpec.columns, smallestWidth)
     val dockIconSize = dockSlots?.let { gridIconSize(iconSize, it) } ?: iconSize
 
@@ -152,7 +154,8 @@ fun HistoryScreen(
     // Dynamic packs the favorites (no empty slots); each row is sized on its own and fills the width (5 + 2, not 4 + 3).
     val dockItems = remember(dockSlotItems, dockDynamic) { DockSlots.drawn(dockSlotItems).let { if (dockDynamic) it.filterNotNull() else it } }
     val dockGrid = if (dockDynamic) DockGrid.dynamic(dockItems.size, capacity) else DockGrid.of(dockItems.size, dockSlots, dockPerRow, dockRows)
-    val dockUsedRows = dockGrid.usedRows
+    // Dynamic with pages on no longer grows past the dock's rows: the rest goes on further pages.
+    val dockUsedRows = if (dockDynamic && dockPagesOn) minOf(dockGrid.usedRows, dockRows) else dockGrid.usedRows
     // An empty dock draws nothing, so its Auto size is what it would have: the columns a row has and its rows.
     val dockDrawnColumns = if (dockItems.isEmpty()) dockPerRow else dockGrid.columns
     val dockDrawnRows = if (dockItems.isEmpty()) dockRows else dockUsedRows
@@ -459,6 +462,8 @@ fun HistoryScreen(
                     homeToDock = if (freeArrange) homeToDock else null,
                     favoriteCapacity = viewModel.favoriteCapacity(),
                     groupAcrossPages = dockGroupAcrossPages,
+                    pagesEnabled = dockPagesOn,
+                    pageRows = dockRows,
                     onPages = { count, current -> dockPages.count = count; dockPages.current = current },
                     onDragActive = { dockDragging.value = it },
                     actions = dockActions,

@@ -13,6 +13,12 @@ object DockPages {
     /** Whether a dock of [slotCount] slots is split into pages (more slots than one page holds). */
     fun paged(slotCount: Int, pageSize: Int): Boolean = slotCount > pageSize.coerceAtLeast(1)
 
+    /**
+     * Whether the dock is drawn as pages: Dock pages ([pagesEnabled]) is on and the slots overflow one page.
+     * Dynamic doesn't decide this, so with both on a Dynamic dock is paged too (#182).
+     */
+    fun paged(pagesEnabled: Boolean, slotCount: Int, pageSize: Int): Boolean = pagesEnabled && paged(slotCount, pageSize)
+
     /** How many pages [slotCount] slots make, at least one. */
     fun pageCount(slotCount: Int, pageSize: Int): Int {
         val size = pageSize.coerceAtLeast(1)

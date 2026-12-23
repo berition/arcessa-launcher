@@ -53,4 +53,13 @@ class DockPagesTest {
         assertNull(DockPages.edgeTarget(0, -1, 3, leftHanded = true))
         assertNull(DockPages.edgeTarget(1, 0, 3, leftHanded = true))
     }
+
+    @Test fun dockPagesToggleDecidesPagesWhateverDynamicIs() {
+        // Dock pages on: an overflowing dock is paged, Dynamic or not.
+        assertTrue(DockPages.paged(pagesEnabled = true, slotCount = 12, pageSize = 5))
+        // Dock pages off: it isn't, so a Dynamic dock grows rows and any other scrolls its top row.
+        assertFalse(DockPages.paged(pagesEnabled = false, slotCount = 12, pageSize = 5))
+        // A dock that fits stays one page either way.
+        assertFalse(DockPages.paged(pagesEnabled = true, slotCount = 5, pageSize = 5))
+    }
 }

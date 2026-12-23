@@ -359,6 +359,18 @@ class AppRepository(
         prefs.edit().putBoolean(PREF_DOCK_GROUP_ACROSS_PAGES, on).apply()
     }
 
+    /**
+     * Dock > Dock pages (#182): a favorites dock with more slots than it holds is split into swipeable pages.
+     * Separate from Dynamic (#74): neither turns the other off. On by default.
+     */
+    private val _dockPages = MutableStateFlow(prefs.getBoolean(PREF_DOCK_PAGES, true))
+    val dockPages: StateFlow<Boolean> = _dockPages.asStateFlow()
+
+    fun setDockPages(on: Boolean) {
+        _dockPages.value = on
+        prefs.edit().putBoolean(PREF_DOCK_PAGES, on).apply()
+    }
+
     /** Drawer > Exclude favorites (1.6): leaves dock favorites out of the app drawer. Off by default. */
     private val _drawerExcludeFavorites = MutableStateFlow(prefs.getBoolean(PREF_DRAWER_EXCLUDE_FAVORITES, false))
     val drawerExcludeFavorites: StateFlow<Boolean> = _drawerExcludeFavorites.asStateFlow()
@@ -936,6 +948,7 @@ class AppRepository(
         const val PREF_DRAWER_EXCLUDE_FAVORITES = "drawer_exclude_favorites"
         const val PREF_DOCK_DYNAMIC = "dock_dynamic"
         const val PREF_DOCK_GROUP_ACROSS_PAGES = "dock_group_across_pages"
+        const val PREF_DOCK_PAGES = "dock_pages"
         const val PREF_ADD_NEW_APPS = "add_new_apps_to_history"
         const val PREF_SEEN_PACKAGES = "seen_launchable_packages"
 
