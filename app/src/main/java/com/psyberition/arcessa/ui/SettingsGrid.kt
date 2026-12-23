@@ -159,7 +159,6 @@ object SettingId {
     const val Wallpaper = "wallpaper"
     const val CardsNameTags = "name_tags_cards"
     const val DrawerExcludeFavorites = "drawer_exclude_favorites"
-    const val DockGroupAcrossPages = "dock_group_across_pages"
     const val DockPages = "dock_pages"
     const val Updates = "updates"
     const val ImportExport = "import_export"
@@ -230,8 +229,6 @@ fun buildSettingEntries(
     importExport: Boolean = false,
     /** Dock > Grid size > Dynamic (#74). */
     dockDynamic: Boolean = false,
-    /** Dock > Grouped corners across pages (#164). */
-    dockGroupAcrossPages: Boolean = true,
     /** Dock > Dock pages (#182), separate from Dynamic. */
     dockPages: Boolean = true,
 ): List<SettingEntry> {
@@ -432,14 +429,6 @@ fun buildSettingEntries(
                 "other dock scrolls its top row sideways. Separate from Dynamic, so either can be on with the other",
             keywords = "dock pages page swipe overflow dynamic favorites",
             checked = dockPages,
-        ),
-        SettingEntry(
-            SettingId.DockGroupAcrossPages, "Grouped corners across pages", SettingKind.Toggle,
-            category = SettingsCategory.Dock,
-            description = "On, the cards on either side of the gap between two dock pages keep small grouped corners, " +
-                "so the pages look like one group. Off, each page keeps its own large outer corners",
-            keywords = "dock pages grouped corners group boundary settings categories favorites swipe",
-            checked = dockGroupAcrossPages,
         ),
     ))
 

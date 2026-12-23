@@ -1078,7 +1078,6 @@ private fun SettingsScreen(
     val areaSurfaces by viewModel.areaSurfaces.collectAsState()
     val drawerExcludeFavorites by viewModel.drawerExcludeFavorites.collectAsState()
     val dockDynamic by viewModel.dockDynamic.collectAsState()
-    val dockGroupAcrossPages by viewModel.dockGroupAcrossPages.collectAsState()
     val dockPagesOn by viewModel.dockPages.collectAsState()
     // The category dock's icons take the favorites dock's icon size (#164): shrunk for a chosen dock column
     // count, unless the dock is Dynamic, exactly as LauncherPages sizes the favorites dock.
@@ -1091,7 +1090,7 @@ private fun SettingsScreen(
     val updatesSummary = "Version " + app.versionName + "  ·  " + Distribution.NAME
     val starredSearch = defaultSearchTarget?.label
     val searchAppsLine = searchAppsSummary + (if (starredSearch != null) "  ·  ★ " + starredSearch else "")
-    val all = remember(tagsSummary, isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, shortcutsSummary, deviceSettingsOn, forcePortrait, gridSettings, gridEnv, leftHanded, excludeFavorites, surfaces, defaultSearchLabel, searchAppsLine, callDefaultLabel, messageDefaultLabel, hiddenSummary, excludedSummary, forcePortraitUnavailable, addNewAppsToHistory, dockSort, homeMode, drawerExcludeFavorites, dockDynamic, dockGroupAcrossPages, dockPagesOn) {
+    val all = remember(tagsSummary, isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, shortcutsSummary, deviceSettingsOn, forcePortrait, gridSettings, gridEnv, leftHanded, excludeFavorites, surfaces, defaultSearchLabel, searchAppsLine, callDefaultLabel, messageDefaultLabel, hiddenSummary, excludedSummary, forcePortraitUnavailable, addNewAppsToHistory, dockSort, homeMode, drawerExcludeFavorites, dockDynamic, dockPagesOn) {
         buildSettingEntries(
             isDefaultLauncher = isDefaultLauncher, iconPackLabel = iconPackLabel, style = style, app = app,
             contactsEnabled = contactsOn, shortcutsEnabled = shortcutsOn, shortcutsAccess = shortcutsAccess, shortcutsSummary = shortcutsSummary,
@@ -1103,7 +1102,7 @@ private fun SettingsScreen(
             forcePortraitUnavailableReason = forcePortraitUnavailable, addNewAppsToHistory = addNewAppsToHistory,
             dockOrderLabel = dockSort.label, homeModeLabel = homeMode.label, gridEnv = gridEnv, surfaceBorder = surfaceBorder,
             surfaces = surfaces, drawerExcludeFavorites = drawerExcludeFavorites, dockDynamic = dockDynamic,
-            dockGroupAcrossPages = dockGroupAcrossPages, dockPages = dockPagesOn,
+            dockPages = dockPagesOn,
             importExport = true,
         )
     }
@@ -1421,7 +1420,6 @@ private fun SettingsScreen(
                 }
                 SettingId.CardsNameTags -> viewModel.setCardsNameTags(!gridSettings.cardsLabels)
                 SettingId.DrawerExcludeFavorites -> viewModel.setDrawerExcludeFavorites(!drawerExcludeFavorites)
-                SettingId.DockGroupAcrossPages -> viewModel.setDockGroupAcrossPages(!dockGroupAcrossPages)
                 SettingId.DockPages -> viewModel.setDockPages(!dockPagesOn)
                 else -> {
                     val borderArea = SettingId.surfaceBorderArea(id)
@@ -1621,7 +1619,6 @@ private fun SettingsScreen(
                 focus = if (searching) null else browse,
                 iconStyle = style,
                 dockIconSize = categoryDockIconSize,
-                groupAcrossPages = dockGroupAcrossPages,
                 pager = categoryPager,
                 dots = categoryDots,
                 onTap = { tapped ->
