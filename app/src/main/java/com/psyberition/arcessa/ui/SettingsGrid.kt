@@ -159,6 +159,8 @@ object SettingId {
     const val Wallpaper = "wallpaper"
     const val CardsNameTags = "name_tags_cards"
     const val DrawerExcludeFavorites = "drawer_exclude_favorites"
+    const val DockGroupAcrossPages = "dock_group_across_pages"
+    const val DockPages = "dock_pages"
     const val Updates = "updates"
     const val ImportExport = "import_export"
     const val SendFeedback = "send_feedback"
@@ -228,6 +230,10 @@ fun buildSettingEntries(
     importExport: Boolean = false,
     /** Dock > Grid size > Dynamic (#74). */
     dockDynamic: Boolean = false,
+    /** Dock > Grouped corners across pages (#164). */
+    dockGroupAcrossPages: Boolean = true,
+    /** Dock > Dock pages (#182), separate from Dynamic. */
+    dockPages: Boolean = true,
 ): List<SettingEntry> {
     val cardsStyle = SurfaceAreas.cardsStyle(style.cardBackground)
 
@@ -418,6 +424,22 @@ fun buildSettingEntries(
             description = "Custom keeps the order you drag your favorites into. Recent puts the last opened first, and Most used the ones you open most. The first one is always the one nearest your thumb. Counts stay on this device, and Custom comes back as you left it",
             keywords = "dock favorites order sort sorting recent most used frequent custom arrange drag reorder",
             iconRes = R.drawable.ic_star,
+        ),
+        SettingEntry(
+            SettingId.DockPages, "Dock pages", SettingKind.Toggle, category = SettingsCategory.Dock,
+            description = "On, a dock with more favorites than it holds is split into swipeable pages, each holding " +
+                "what the dock holds. Off, the dock keeps its earlier overflow: a Dynamic dock grows rows, and any " +
+                "other dock scrolls its top row sideways. Separate from Dynamic, so either can be on with the other",
+            keywords = "dock pages page swipe overflow dynamic favorites",
+            checked = dockPages,
+        ),
+        SettingEntry(
+            SettingId.DockGroupAcrossPages, "Grouped corners across pages", SettingKind.Toggle,
+            category = SettingsCategory.Dock,
+            description = "On, the cards on either side of the gap between two dock pages keep small grouped corners, " +
+                "so the pages look like one group. Off, each page keeps its own large outer corners",
+            keywords = "dock pages grouped corners group boundary settings categories favorites swipe",
+            checked = dockGroupAcrossPages,
         ),
     ))
 

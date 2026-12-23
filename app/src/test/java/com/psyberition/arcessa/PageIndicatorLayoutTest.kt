@@ -7,6 +7,7 @@ import com.psyberition.arcessa.ui.DockGap
 import com.psyberition.arcessa.ui.HomePageDotsHeight
 import com.psyberition.arcessa.ui.dockSpace
 import com.psyberition.arcessa.ui.pageIndicatorGap
+import com.psyberition.arcessa.ui.dockDotsBeforeHomeDots
 import com.psyberition.arcessa.ui.pageIndicatorOnLeft
 import com.psyberition.arcessa.ui.searchAreaHeight
 import org.junit.Assert.assertEquals
@@ -52,5 +53,12 @@ class PageIndicatorLayoutTest {
     @Test fun indicatorsSitOnTheThumbSide() {
         assertTrue(pageIndicatorOnLeft(leftHanded = true))
         assertFalse(pageIndicatorOnLeft(leftHanded = false))
+    }
+
+    @Test fun sharedStripPutsDockDotsClosestToTheThumbCorner() {
+        // Both sets on the thumb's side. Lefty Mode: thumb corner on the left, so the dock dots come first.
+        assertTrue(dockDotsBeforeHomeDots(leftHanded = true))
+        // Right-handed: thumb corner on the right, so the dock dots come last.
+        assertFalse(dockDotsBeforeHomeDots(leftHanded = false))
     }
 }

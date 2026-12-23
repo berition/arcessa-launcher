@@ -1317,6 +1317,10 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     fun setDrawerExcludeFavorites(on: Boolean) = repository.setDrawerExcludeFavorites(on)
     val dockDynamic: StateFlow<Boolean> = repository.dockDynamic
     fun setDockDynamic(on: Boolean) = repository.setDockDynamic(on)
+    val dockGroupAcrossPages: StateFlow<Boolean> = repository.dockGroupAcrossPages
+    fun setDockGroupAcrossPages(on: Boolean) = repository.setDockGroupAcrossPages(on)
+    val dockPages: StateFlow<Boolean> = repository.dockPages
+    fun setDockPages(on: Boolean) = repository.setDockPages(on)
     fun setNameTags(surface: GridSurface, choice: Boolean?) = repository.setNameTags(surface, choice)
     fun setCardsNameTags(on: Boolean) = repository.setCardsNameTags(on)
 

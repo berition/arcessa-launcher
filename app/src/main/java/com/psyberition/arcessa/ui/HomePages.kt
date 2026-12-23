@@ -252,9 +252,15 @@ internal fun HomePageDots(
     onGo: (Int) -> Unit,
     onMenu: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /**
+     * These share the strip with the favorites dock's page dots, beside them on the thumb's side, so the row is
+     * only as wide as its dots and the strip places both sets (#182).
+     */
+    besideDockDots: Boolean = false,
 ) {
     Row(
-        modifier
+        if (besideDockDots) modifier.height(HomePageDotsHeight)
+        else modifier
             .fillMaxWidth()
             .height(HomePageDotsHeight)
             .padding(horizontal = SearchBarSideMargin + 8.dp),
