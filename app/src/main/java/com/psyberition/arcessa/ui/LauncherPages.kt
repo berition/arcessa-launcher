@@ -400,18 +400,41 @@ fun HistoryScreen(
             searchBarHeight = searchBarHeight,
             dockHeight = homeDockHeight,
             pageIndicator = if (homeDotsShown || dockDotsShown) ({
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    if (homeDotsShown) HomePageDots(
+                val homeDots: @Composable (Boolean) -> Unit = { beside ->
+                    HomePageDots(
                         count = homePageCount,
                         current = homePagerState.currentPage,
                         leftHanded = leftHanded,
                         onGo = { page -> homeDotsScope.launch { homePagerState.animateScrollToPage(page) } },
                         onMenu = homePagesActions.onPageMenu,
-                        // Both sets of dots in the strip: the Grid home's go to the side away from the thumb.
-                        dockDotsShown = dockDotsShown,
+                        besideDockDots = beside,
                     )
-                    // Like the Settings category dock's dots: on the thumb's side (#182).
-                    if (dockDotsShown) CategoryDockDots(dockPages)
+                }
+                if (homeDotsShown && dockDotsShown) {
+                    // Both sets on the thumb's side, next to each other: the dock dots closest to the thumb corner,
+                    // the Grid home dots beside them toward the middle (#182).
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = SearchBarSideMargin),
+                        horizontalArrangement = Arrangement.spacedBy(
+                            CardSpacing,
+                            if (pageIndicatorOnLeft(leftHanded)) Alignment.Start else Alignment.End,
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (dockDotsBeforeHomeDots(leftHanded)) {
+                            CategoryDockDots(dockPages, besideHomeDots = true)
+                            homeDots(true)
+                        } else {
+                            homeDots(true)
+                            CategoryDockDots(dockPages, besideHomeDots = true)
+                        }
+                    }
+                } else {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (homeDotsShown) homeDots(false)
+                        // Like the Settings category dock's dots: on the thumb's side (#182).
+                        if (dockDotsShown) CategoryDockDots(dockPages)
+                    }
                 }
             }) else null,
             dock = {

@@ -39,11 +39,11 @@ internal fun pageIndicatorGap(hasDock: Boolean, dockGap: Dp = DockGap): Dp =
 internal fun pageIndicatorOnLeft(leftHanded: Boolean): Boolean = leftHanded
 
 /**
- * Whether the Grid home's page dots sit at the left edge. On the thumb's side ([pageIndicatorOnLeft]), unless the
- * favorites dock's page dots share the strip; then they move to the other side so the two sets don't overlap (#182).
+ * When the Grid home's page dots and the favorites dock's page dots share the strip, both stay on the thumb's side,
+ * next to each other: the dock dots closest to the thumb corner and the home dots beside them toward the middle.
+ * True when the dock dots come first reading left to right, which is in Lefty Mode; otherwise they come last (#182).
  */
-internal fun homePageDotsOnLeft(leftHanded: Boolean, dockDotsShown: Boolean): Boolean =
-    pageIndicatorOnLeft(leftHanded) != dockDotsShown
+internal fun dockDotsBeforeHomeDots(leftHanded: Boolean): Boolean = pageIndicatorOnLeft(leftHanded)
 
 /** From the screen bottom to the top of the search pill (and the dock above it): the grid's bottom padding. */
 internal fun searchAreaHeight(bottomInset: Dp, searchBarHeight: Dp, dockSpace: Dp): Dp =

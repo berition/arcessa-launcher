@@ -176,12 +176,17 @@ fun rememberCategoryDockPager(dots: CategoryDockDotsState): PagerState = remembe
  * (#149). Nothing is drawn with a single page; the gap stays either way.
  */
 @Composable
-fun CategoryDockDots(dots: CategoryDockDotsState, modifier: Modifier = Modifier) {
+fun CategoryDockDots(
+    dots: CategoryDockDotsState,
+    modifier: Modifier = Modifier,
+    /** Beside the Grid home's page dots on the thumb's side, so the row is only as wide as its dots (#182). */
+    besideHomeDots: Boolean = false,
+) {
     val leftHanded = LocalHandedness.current == Handedness.Left
     if (dots.count > 1) {
         val surface = LocalSurface.current
         Row(
-            modifier.fillMaxWidth().padding(horizontal = SearchBarSideMargin),
+            if (besideHomeDots) modifier else modifier.fillMaxWidth().padding(horizontal = SearchBarSideMargin),
             horizontalArrangement = Arrangement.spacedBy(6.dp, if (pageIndicatorOnLeft(leftHanded)) Alignment.Start else Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
