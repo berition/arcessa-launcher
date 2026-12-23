@@ -159,6 +159,7 @@ object SettingId {
     const val Wallpaper = "wallpaper"
     const val CardsNameTags = "name_tags_cards"
     const val DrawerExcludeFavorites = "drawer_exclude_favorites"
+    const val DockGroupAcrossPages = "dock_group_across_pages"
     const val Updates = "updates"
     const val ImportExport = "import_export"
     const val SendFeedback = "send_feedback"
@@ -228,6 +229,8 @@ fun buildSettingEntries(
     importExport: Boolean = false,
     /** Dock > Grid size > Dynamic (#74). */
     dockDynamic: Boolean = false,
+    /** Dock > Grouped corners across pages (#164). */
+    dockGroupAcrossPages: Boolean = true,
 ): List<SettingEntry> {
     val cardsStyle = SurfaceAreas.cardsStyle(style.cardBackground)
 
@@ -418,6 +421,14 @@ fun buildSettingEntries(
             description = "Custom keeps the order you drag your favorites into. Recent puts the last opened first, and Most used the ones you open most. The first one is always the one nearest your thumb. Counts stay on this device, and Custom comes back as you left it",
             keywords = "dock favorites order sort sorting recent most used frequent custom arrange drag reorder",
             iconRes = R.drawable.ic_star,
+        ),
+        SettingEntry(
+            SettingId.DockGroupAcrossPages, "Grouped corners across pages", SettingKind.Toggle,
+            category = SettingsCategory.Dock,
+            description = "On, the cards on either side of the gap between two dock pages keep small grouped corners, " +
+                "so the pages look like one group. Off, each page keeps its own large outer corners",
+            keywords = "dock pages grouped corners group boundary settings categories favorites swipe",
+            checked = dockGroupAcrossPages,
         ),
     ))
 
