@@ -211,9 +211,8 @@ fun searchBarShape(part: SearchBarPart, leftHanded: Boolean = false): Shape =
  *
  * Every page is a row of [slots] positions, and a page with fewer cards keeps them against the thumb side, so
  * its cards next to the neighbouring page (towards the thumb) stay at the page boundary. Within a page, cards
- * next to each other share small corners, as on the favorites dock. With [groupAcrossPages] on, the cards on
- * either side of a page boundary count the facing card of the next page as a neighbour too, so the inner edges
- * there stay small; off, each page keeps its own large outer corners at the boundary.
+ * next to each other share small corners, as on the favorites dock. Each page keeps its own large outer corners
+ * at the page boundary; grouping does not carry on to the next page.
  *
  * Returns the corners of page [page]'s cards in drawing order (left to right), for pages swiped sideways with
  * the next page on the side away from the thumb.
@@ -223,7 +222,6 @@ fun dockPageCorners(
     slots: Int,
     page: Int,
     leftHanded: Boolean,
-    groupAcrossPages: Boolean,
 ): List<CardCorners> {
     val cols = slots.coerceAtLeast(1)
     val count = pageCounts.getOrElse(page) { 0 }.coerceIn(0, cols)
@@ -235,14 +233,9 @@ fun dockPageCorners(
         val start = if (leftHanded) 0 else cols - n
         return column in start until start + n
     }
-    // The page drawn to the left / right of this one.
-    val leftPage = if (leftHanded) page - 1 else page + 1
-    val rightPage = if (leftHanded) page + 1 else page - 1
     return (first until first + count).map { column ->
-        val left = (column > 0 && filled(page, column - 1)) ||
-            (column == 0 && groupAcrossPages && filled(leftPage, cols - 1))
-        val right = (column < cols - 1 && filled(page, column + 1)) ||
-            (column == cols - 1 && groupAcrossPages && filled(rightPage, 0))
+        val left = column > 0 && filled(page, column - 1)
+        val right = column < cols - 1 && filled(page, column + 1)
         cardCorners(above = false, below = false, left = left, right = right)
     }
 }
@@ -250,10 +243,8 @@ fun dockPageCorners(
 /**
  * Grouped corners of the favorites dock's pages (#182): the dock's slots [occupied] (slot 0 first), split into
  * pages of [columns] x [rows] (see [com.psyberition.arcessa.data.DockPages]). Within a page, cards group as on a
- * dock that fits (cards beside, above or below share small corners; an empty slot breaks the group). With
- * [groupAcrossPages] on, a card on the side of its page that faces the neighbouring page counts the card facing
- * it on that page, in the same row, as a neighbour too, so the inner edges at the page boundary stay small; off,
- * each page keeps its own large outer corners there. The next page is on the side away from the thumb.
+ * dock that fits (cards beside, above or below share small corners; an empty slot breaks the group). Each page
+ * keeps its own large outer corners at the page boundary; grouping does not carry on to the next page.
  *
  * Returns the corners of page [page]'s slots by local slot (0 = the thumb corner of the page's bottom row).
  */
@@ -263,7 +254,6 @@ fun dockGridPageCorners(
     rows: Int,
     page: Int,
     leftHanded: Boolean,
-    groupAcrossPages: Boolean,
 ): List<CardCorners> {
     val cols = columns.coerceAtLeast(1)
     val max = rows.coerceAtLeast(1)
@@ -276,18 +266,13 @@ fun dockGridPageCorners(
         return if (l in 0 until size && g < occupied.size) g else null
     }
     fun filled(p: Int, row: Int, column: Int): Boolean = local(p, row, column)?.let(::on) == true
-    // The page drawn to the left / right of this one.
-    val leftPage = if (leftHanded) page - 1 else page + 1
-    val rightPage = if (leftHanded) page + 1 else page - 1
     val slots = (page * size until minOf((page + 1) * size, occupied.size)).map { it - page * size }
     return slots.map { l ->
         val g = page * size + l
         if (!on(g)) return@map CardCorners.All
         val cell = HomeGrid.cellOf(l, cols, leftHanded)
-        val left = filled(page, cell.row, cell.column - 1) ||
-            (cell.column == 0 && groupAcrossPages && filled(leftPage, cell.row, cols - 1))
-        val right = filled(page, cell.row, cell.column + 1) ||
-            (cell.column == cols - 1 && groupAcrossPages && filled(rightPage, cell.row, 0))
+        val left = filled(page, cell.row, cell.column - 1)
+        val right = filled(page, cell.row, cell.column + 1)
         cardCorners(
             above = filled(page, cell.row + 1, cell.column),
             below = filled(page, cell.row - 1, cell.column),

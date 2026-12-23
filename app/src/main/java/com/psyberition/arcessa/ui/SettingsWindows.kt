@@ -102,8 +102,7 @@ internal val CategoryDockGap = DockGap + DotsHeight
  * highlighted: the category being browsed, or the filters of an active search.
  *
  * The cards look like the favorites dock's (#164): grouped corners within a page, [dockIconSize] icons, and
- * pages [CardSpacing] apart. [groupAcrossPages] (Settings > Dock) carries the grouped corners across the page
- * boundaries too.
+ * pages [CardSpacing] apart, each keeping its own large outer corners at the page boundary.
  */
 @Composable
 fun CategoryDockBar(
@@ -114,7 +113,6 @@ fun CategoryDockBar(
     dots: CategoryDockDotsState,
     iconStyle: IconStyle = IconStyle(),
     dockIconSize: Dp = if (iconStyle.large) CardIconSizeLarge else CardIconSize,
-    groupAcrossPages: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val leftHanded = LocalHandedness.current == Handedness.Left
@@ -146,7 +144,7 @@ fun CategoryDockBar(
             pageSpacing = CategoryGap,
         ) { index ->
                 val page = pages[index]
-                val corners = dockPageCorners(pageCounts, slots, index, leftHanded, groupAcrossPages)
+                val corners = dockPageCorners(pageCounts, slots, index, leftHanded)
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(CategoryGap, if (leftHanded) Alignment.Start else Alignment.End),

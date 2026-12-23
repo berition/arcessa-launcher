@@ -297,7 +297,11 @@ fun HistoryScreen(
             keyboard?.hide()
         }
     }
-    val actions = remember(menuActions, freeArrange, homeDrag) {
+    // The history over Grid home (#172): starting a drag swaps the slider that holds the history for the plain
+    // list, which takes the card's gesture away with it. Such a drag is handed over to be carried onto Home, as
+    // one from the drawer is (#92), so the box around the pages follows the finger from there.
+    val carryHistoryToHome = historyOverHome && !draggingIn
+    val actions = remember(menuActions, freeArrange, homeDrag, carryHistoryToHome) {
         if (!freeArrange) menuActions else ResultActions(
             cachedIcon = menuActions.cachedIcon,
             loadIcon = menuActions.loadIcon,
@@ -307,6 +311,7 @@ fun HistoryScreen(
             onLongClick = menuActions.onLongClick,
             homeDrag = homeDrag,
             onMenuInterrupted = { if (overlay is Overlay.Menu) overlay = null },
+            carryToHome = carryHistoryToHome,
         )
     }
     val homeActions = remember(viewModel) {
@@ -368,7 +373,7 @@ fun HistoryScreen(
         val cardHeightDp = gridCardHeight(gridIconSize(iconSize, historyColumns), historyColumns, historySpec.labels)
         val fit = History.fitCount(
             availableDp = (windowHeight - safeTop - TopContentExtraPadding -
-                searchAreaHeight(navBottom, searchBarHeight, dockSpace(true, dockHeight))).value,
+                searchAreaHeight(navBottom, searchBarHeight, dockSpace(true, dockHeight, CategoryDockGap))).value,
             cardDp = cardHeightDp.value,
             spacingDp = CardSpacing.value,
             columns = historyColumns,
@@ -396,12 +401,14 @@ fun HistoryScreen(
         val homeDotsScope = rememberCoroutineScope()
         // The favorites dock's page dots (#182), in the same strip, reported by the dock.
         val dockPages = remember { CategoryDockDotsState() }
-        val dockGroupAcrossPages by viewModel.dockGroupAcrossPages.collectAsState()
         val homeDotsShown = gridHomeShown && homePageCount > 1
         val dockDotsShown = !searching && dockPages.count > 1
         ListPageFrame(
             searchBarHeight = searchBarHeight,
             dockHeight = homeDockHeight,
+            // The same gap under the dock as Settings keeps under its category dock, in every home mode, so
+            // switching between History or Minimal and Settings doesn't move the dock or the page (#185).
+            dockGap = CategoryDockGap,
             pageIndicator = if (homeDotsShown || dockDotsShown) ({
                 val homeDots: @Composable (Boolean) -> Unit = { beside ->
                     HomePageDots(
@@ -461,7 +468,6 @@ fun HistoryScreen(
                     dynamic = dockDynamic,
                     homeToDock = if (freeArrange) homeToDock else null,
                     favoriteCapacity = viewModel.favoriteCapacity(),
-                    groupAcrossPages = dockGroupAcrossPages,
                     pagesEnabled = dockPagesOn,
                     pageRows = dockRows,
                     onPages = { count, current -> dockPages.count = count; dockPages.current = current },

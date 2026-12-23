@@ -89,8 +89,8 @@ import com.psyberition.arcessa.data.SlotMetrics
  *
  * A dock with more favorites than its columns x rows holds is split into swipeable pages (#182), the way the
  * Settings category dock is (#164): each page holds columns x rows slots, pages are [CardSpacing] apart, and the
- * page dots are drawn in the gap under the dock ([onPages]). [groupAcrossPages] carries the grouped corners
- * across the page boundaries. A dock that fits stays one page, as before.
+ * page dots are drawn in the gap under the dock ([onPages]). Each page keeps its own large outer corners at the
+ * page boundary. A dock that fits stays one page, as before.
  */
 @Composable
 fun FavoritesDock(
@@ -136,8 +136,6 @@ fun FavoritesDock(
      * fewer (a 1-row Auto dock and a Dynamic dock draw only their favorites), so they can't say whether it is full.
      */
     favoriteCapacity: Int = Int.MAX_VALUE,
-    /** Settings > Dock > Grouped corners across pages (#164, shared with #182). */
-    groupAcrossPages: Boolean = true,
     /** Gets the dock's page count and current page whenever they change, for the dots under the dock (#182). */
     onPages: (count: Int, current: Int) -> Unit = { _, _ -> },
     /**
@@ -441,7 +439,7 @@ fun FavoritesDock(
                 val pageCountOnPage = pageSlots.count()
                 val pageCorners = if (dynamic) {
                     dynamicDockCorners(pageCountOnPage, perRow, leftHanded)
-                } else dockGridPageCorners(pageOccupied, columns, rows, page, leftHanded, groupAcrossPages)
+                } else dockGridPageCorners(pageOccupied, columns, rows, page, leftHanded)
                 SharedSlotGrid(
                     count = pageCountOnPage,
                     columns = columns,
@@ -468,12 +466,12 @@ fun FavoritesDock(
             if (liftedKey != null && liftedAt != null && liftedItem != null) {
                 val origin = shownKeys.indexOf(liftedKey).coerceAtLeast(0)
                 val originPage = DockPages.pageOf(origin, pageSize)
-                val shape = remember(origin, pageOccupied, columns, rows, leftHanded, groupAcrossPages, dynamic, perRow) {
+                val shape = remember(origin, pageOccupied, columns, rows, leftHanded, dynamic, perRow) {
                     if (dynamic) {
                         dynamicDockCorners(DockPages.slotsOf(originPage, shownKeys.size, pageSize).count(), perRow, leftHanded)
                             .getOrNull(origin - originPage * pageSize) ?: CardCorners.All
                     }
-                    else dockGridPageCorners(pageOccupied, columns, rows, originPage, leftHanded, groupAcrossPages)
+                    else dockGridPageCorners(pageOccupied, columns, rows, originPage, leftHanded)
                         .getOrNull(origin - originPage * pageSize) ?: CardCorners.All
                 }.toShape()
                 val bounds = reorder.slotBoundsInWindow(origin)
