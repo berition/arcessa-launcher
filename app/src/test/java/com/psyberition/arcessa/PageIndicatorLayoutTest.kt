@@ -7,6 +7,7 @@ import com.psyberition.arcessa.ui.DockGap
 import com.psyberition.arcessa.ui.HomePageDotsHeight
 import com.psyberition.arcessa.ui.dockSpace
 import com.psyberition.arcessa.ui.pageIndicatorGap
+import com.psyberition.arcessa.ui.homePageDotsOnLeft
 import com.psyberition.arcessa.ui.pageIndicatorOnLeft
 import com.psyberition.arcessa.ui.searchAreaHeight
 import org.junit.Assert.assertEquals
@@ -52,5 +53,14 @@ class PageIndicatorLayoutTest {
     @Test fun indicatorsSitOnTheThumbSide() {
         assertTrue(pageIndicatorOnLeft(leftHanded = true))
         assertFalse(pageIndicatorOnLeft(leftHanded = false))
+    }
+
+    @Test fun homeDotsMoveAwayFromTheThumbOnlyWhenDockDotsShareTheStrip() {
+        // Only the home dots: on the thumb's side, as before.
+        assertTrue(homePageDotsOnLeft(leftHanded = true, dockDotsShown = false))
+        assertFalse(homePageDotsOnLeft(leftHanded = false, dockDotsShown = false))
+        // Both sets: the home dots go to the other side, away from the dock dots on the thumb's side.
+        assertFalse(homePageDotsOnLeft(leftHanded = true, dockDotsShown = true))
+        assertTrue(homePageDotsOnLeft(leftHanded = false, dockDotsShown = true))
     }
 }

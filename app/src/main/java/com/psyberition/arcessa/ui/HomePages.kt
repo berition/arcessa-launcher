@@ -252,13 +252,15 @@ internal fun HomePageDots(
     onGo: (Int) -> Unit,
     onMenu: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** The favorites dock's page dots share the strip, so these go to the side away from the thumb (#182). */
+    dockDotsShown: Boolean = false,
 ) {
     Row(
         modifier
             .fillMaxWidth()
             .height(HomePageDotsHeight)
             .padding(horizontal = SearchBarSideMargin + 8.dp),
-        horizontalArrangement = if (pageIndicatorOnLeft(leftHanded)) Arrangement.Start else Arrangement.End,
+        horizontalArrangement = if (homePageDotsOnLeft(leftHanded, dockDotsShown)) Arrangement.Start else Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (page in 0 until count) {

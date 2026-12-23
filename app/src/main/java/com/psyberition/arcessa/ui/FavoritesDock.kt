@@ -381,21 +381,26 @@ fun FavoritesDock(
             }
         }
         // A Home item dragged onto the dock and rested on a side edge carries the view to the page next door too.
-        val fromHomePoint = fromHome?.windowPoint?.takeIf { incoming != null }
-        LaunchedEffect(pager, leftHanded, edgePx, fromHomePoint) {
-            val point = fromHomePoint
-            val b = fromHome?.bounds
-            if (point == null || b == null) return@LaunchedEffect
-            val side = when {
-                point.x < b.left + edgePx -> -1
-                point.x > b.right - edgePx -> 1
-                else -> 0
-            }
-            if (side == 0) return@LaunchedEffect
-            delay(DOCK_PAGE_EDGE_DWELL_MILLIS)
-            DockPages.edgeTarget(pager.currentPage, side, pager.pageCount, leftHanded)?.let { next ->
-                pager.animateScrollToPage(next)
-                fromHome?.refreshHover()
+        // Only which side the finger is on is tracked, so moving within a side doesn't restart the dwell.
+        LaunchedEffect(pager, leftHanded, edgePx, fromHome) {
+            val target = fromHome ?: return@LaunchedEffect
+            snapshotFlow {
+                val point = target.windowPoint?.takeIf { target.hover != null }
+                val b = target.bounds
+                when {
+                    point == null || b == null -> 0
+                    point.x < b.left + edgePx -> -1
+                    point.x > b.right - edgePx -> 1
+                    else -> 0
+                }
+            }.distinctUntilChanged().collectLatest { side ->
+                if (side != 0) {
+                    delay(DOCK_PAGE_EDGE_DWELL_MILLIS)
+                    DockPages.edgeTarget(pager.currentPage, side, pager.pageCount, leftHanded)?.let { next ->
+                        pager.animateScrollToPage(next)
+                        target.refreshHover()
+                    }
+                }
             }
         }
         Box(

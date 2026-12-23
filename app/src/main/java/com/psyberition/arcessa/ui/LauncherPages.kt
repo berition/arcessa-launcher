@@ -408,9 +408,7 @@ fun HistoryScreen(
                         onGo = { page -> homeDotsScope.launch { homePagerState.animateScrollToPage(page) } },
                         onMenu = homePagesActions.onPageMenu,
                         // Both sets of dots in the strip: the Grid home's go to the side away from the thumb.
-                        modifier = if (dockDotsShown) Modifier.align(
-                            if (pageIndicatorOnLeft(leftHanded)) Alignment.CenterEnd else Alignment.CenterStart,
-                        ) else Modifier,
+                        dockDotsShown = dockDotsShown,
                     )
                     // Like the Settings category dock's dots: on the thumb's side (#182).
                     if (dockDotsShown) CategoryDockDots(dockPages)
