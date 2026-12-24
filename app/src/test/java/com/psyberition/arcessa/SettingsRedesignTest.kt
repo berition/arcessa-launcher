@@ -1,5 +1,7 @@
 package com.psyberition.arcessa
 
+import com.psyberition.arcessa.data.CategoryDock
+import com.psyberition.arcessa.data.HandOrder
 import com.psyberition.arcessa.data.CardBackground
 import com.psyberition.arcessa.data.GridSettings
 import com.psyberition.arcessa.data.GridSurface
@@ -143,6 +145,32 @@ class SettingsRedesignTest {
             assertEquals(category, settingsCategoryOpenedByTap(category))
             assertEquals(category, settingsCategoryAfterSettle(settingsCategoryPage(category), settingsCategoryPage(category)))
         }
+    }
+
+    @Test
+    fun everyDisplayedCategoryButtonMapsToItsOwnPagerPage() {
+        // Each dock button calls back with the category it draws, on every page split and both handedness
+        // modes, and that category's pager page is its own index in category order (#195).
+        val seen = mutableListOf<SettingsCategory>()
+        for (perPage in 1..SettingsCategory.entries.size) {
+            for (leftHanded in listOf(false, true)) {
+                val displayed = CategoryDock.pages(perPage).flatMap { HandOrder.arrange(it, leftHanded) }
+                assertEquals(SettingsCategory.entries.toSet(), displayed.toSet())
+                assertEquals(SettingsCategory.entries.size, displayed.size)
+                for (category in displayed) {
+                    val opened = settingsCategoryOpenedByTap(category)
+                    val page = settingsCategoryPage(opened)
+                    assertEquals(category, SettingsCategory.entries[page])
+                    assertEquals(category, settingsCategoryAfterSettle(settledPage = page, requestedPage = page))
+                    // A pre-jump landing on any other page keeps the tapped category.
+                    for (other in SettingsCategory.entries.indices) {
+                        if (other != page) assertEquals(category, settingsCategoryAfterSettle(settledPage = other, requestedPage = page))
+                    }
+                }
+                if (perPage == 5 && !leftHanded) seen += displayed
+            }
+        }
+        assertEquals(SettingsCategory.entries.size, seen.size)
     }
 
     @Test
