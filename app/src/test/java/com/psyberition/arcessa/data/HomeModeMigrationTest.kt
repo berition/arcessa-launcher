@@ -11,8 +11,10 @@ class HomeModeMigrationTest {
     @Test fun legacyIdsStillReadAsTheSameMode() {
         assertEquals(HomeMode.History, HomeMode.fromId("off"))
         assertEquals(HomeMode.Grid, HomeMode.fromId("free_arrange"))
-        assertEquals(HomeMode.Minimal, HomeMode.fromId("minimal"))
+        assertEquals(HomeMode.Grid, HomeMode.fromId("minimal"))
         assertEquals(HomeMode.History, HomeMode.fromId(null))
+        // A saved Minimal mode is read as Grid, so that install lands on Grid (#188).
+        assertEquals(HomeMode.Grid, HomeMode.fromId(HomeMode.LEGACY_MINIMAL_ID))
     }
 
     @Test fun existingUsersKeepTheirMode() {

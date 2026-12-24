@@ -199,7 +199,6 @@ fun FreeArrangePages(
                 pageCount = pageCount,
                 isCurrent = isCurrent,
                 pages = control,
-                homeEmpty = pages.all { p -> p.all { it == null } } && widgets.isEmpty(),
                 widgets = widgets.filter { it.page == page },
                 widgetActions = pageWidgetActions,
                 resizingWidget = resizingWidget,
@@ -263,7 +262,7 @@ internal fun HomePageDots(
         else modifier
             .fillMaxWidth()
             .height(HomePageDotsHeight)
-            .padding(horizontal = SearchBarSideMargin + 8.dp),
+            .padding(horizontal = HomePageDotsSidePadding),
         horizontalArrangement = if (pageIndicatorOnLeft(leftHanded)) Arrangement.Start else Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -271,7 +270,7 @@ internal fun HomePageDots(
             val selected = page == current
             Box(
                 Modifier
-                    .width(18.dp)
+                    .width(HomePageDotHit)
                     .height(HomePageDotsHeight)
                     .combinedClickable(onClick = { onGo(page) }, onLongClick = { onMenu(page) })
                     .semantics {
@@ -287,7 +286,7 @@ internal fun HomePageDots(
             ) {
                 Box(
                     Modifier
-                        .size(if (selected) 7.dp else 6.dp)
+                        .size(if (selected) 7.dp else HomePageDotSize)
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = if (selected) 1f else 0.45f)),
                 )

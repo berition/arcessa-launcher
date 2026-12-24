@@ -6,17 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MinimalHomeTest {
-    @Test fun minimalIsAThirdModeAndOffStaysTheDefault() {
-        assertEquals(listOf(HomeMode.Minimal, HomeMode.History, HomeMode.Grid), HomeMode.entries)
+    @Test fun historyAndGridAreTheHomeModesAndOffStaysTheDefault() {
+        assertEquals(listOf(HomeMode.History, HomeMode.Grid), HomeMode.entries)
         assertEquals(HomeMode.History, HomeMode.DEFAULT)
-        assertEquals(HomeMode.Minimal, HomeMode.fromId("minimal"))
-        assertEquals(HomeMode.Minimal, HomeMode.fromId(HomeMode.Minimal.id))
-        assertEquals(listOf("minimal", "off", "free_arrange"), HomeMode.entries.map { it.id })
+        assertEquals(HomeMode.Grid, HomeMode.fromId("minimal"))
+        assertEquals(listOf("off", "free_arrange"), HomeMode.entries.map { it.id })
     }
 
-    @Test fun modeNamesInSettingsAreOffFreeArrangeMinimal() {
-        assertEquals(listOf("Minimal", "History", "Grid"), HomeMode.entries.map { it.label })
-        assertTrue(HomeMode.Minimal.summary.contains("dock"))
+    @Test fun modeNamesInSettingsAreHistoryAndGrid() {
+        assertEquals(listOf("History", "Grid"), HomeMode.entries.map { it.label })
+        assertTrue(HomeMode.Grid.summary.contains("Swipe up"))
     }
 
     @Test fun historyIsHiddenUntilRevealedOrTheSearchBarIsFocused() {
@@ -104,8 +103,7 @@ class MinimalHomeTest {
         assertEquals(listOf("query", "history", "history2"), ran)
     }
 
-    @Test fun gridGetsTheHistorySliderLikeMinimalAndHistoryModeDoesNot() {
-        assertTrue(MinimalHome.hasSlider(HomeMode.Minimal))
+    @Test fun gridGetsTheHistorySliderAndHistoryModeDoesNot() {
         assertTrue(MinimalHome.hasSlider(HomeMode.Grid))
         assertFalse(MinimalHome.hasSlider(HomeMode.History))
     }

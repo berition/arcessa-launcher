@@ -42,6 +42,15 @@ object HomeToDock {
         if (!room) return Drop.Full
         val at = target?.takeIf { it in slots.indices }
         if (dynamic) {
+            // A temporary or kept page leaves empty slots on screen. Place into those slots so the page
+            // stays; packing would drop it whenever the favorite count still fits earlier pages (#192).
+            if (slots.any { it == null }) {
+                val out = slots.toMutableList()
+                val slot = at ?: out.indexOfFirst { it == null }.takeIf { it >= 0 } ?: out.size
+                if (slot in out.indices && out[slot] == null) out[slot] = key
+                else out.add(slot.coerceIn(0, out.size), key)
+                return Drop.Place(out)
+            }
             val packed = slots.filterNotNull().toMutableList()
             packed.add((at ?: packed.size).coerceAtMost(packed.size), key)
             return Drop.Place(packed)

@@ -46,8 +46,8 @@ What the home page shows depends on **Home mode**, under Settings > Home. **Grid
 install starts, is a home grid you arrange yourself: search for an app, contact, shortcut or
 setting, then press, hold and drag it up, or long-press it and choose **Add to Home**. Drag items
 to move them, and swipe sideways for more home pages. **History** shows the apps, contacts and
-shortcuts you opened recently, with the newest at the bottom, closest to your thumb. **Minimal**
-shows just the dock and the search bar; swipe up or tap the search bar to see your history. An
+shortcuts you opened recently, with the newest at the bottom, closest to your thumb. An empty Grid
+home is just the dock and the search bar; swipe up or tap the search bar to see your history. An
 existing install keeps the History home unless a mode was chosen. The app drawer lists every app from A to Z, also
 starting at the bottom, right above the search bar. One round button beside the search bar
 opens the drawer, and holding it opens Settings.
@@ -179,7 +179,7 @@ and doesn't ask for permission to install apps. Turn automatic checks off under 
 
 | Page | What it is | Round button |
 |---|---|---|
-| **Home** | Depends on **Home mode** (Settings > Home). **Grid**, where a new install starts, is a home grid you arrange yourself, with more pages to swipe to. **History** shows recently launched apps, contacts and shortcuts, newest at the bottom. **Minimal** shows just the dock and the search bar; swipe up or tap the search bar for history. Typing searches everything (apps, plus contacts and shortcuts when enabled). | Tap: app drawer. Hold: Settings |
+| **Home** | Depends on **Home mode** (Settings > Home). **Grid**, where a new install starts, is a home grid you arrange yourself, with more pages to swipe to. **History** shows recently launched apps, contacts and shortcuts, newest at the bottom. Swipe up or tap the search bar on Grid for history. Typing searches everything (apps, plus contacts and shortcuts when enabled). | Tap: app drawer. Hold: Settings |
 | **App drawer** | Every visible installed app, A to Z, starting at the bottom. Typing searches apps. | Back to the home page. Hold: Settings |
 | **Settings** | All options, grouped in sections, with its own search. | Back to the home page |
 | **Credits & Info** | Version, package, open-source credits and a Support / Donate link (not shown in the Play build). | Back to Settings |
@@ -228,9 +228,9 @@ Pressing Home returns to the home page and clears the search.
 - Arcessa hides itself from its own lists.
 
 **Look and layout**
-- **Icon packs** (ADW, Nova, Apex and Go style packs), icon shapes (system default, circle, square, squircle, rounded square, teardrop, random teardrop), **Force shape**, **Large icons** and **Card background**: **Surface style** (the default, cards use the Surface style's fill), **Adaptive** (the former Colored cards: app cards take the icon's color, and a contact card takes a pastel from the photo) or **Custom color** (one color for every card). An update keeps Colored cards on as Adaptive. Tablets and unfolded foldables start with Large icons on. Contact photos take the chosen icon shape.
+- **Icon packs** (ADW, Nova, Apex and Go style packs), icon shapes (system default, circle, square, squircle, rounded square, teardrop, random teardrop), **Force shape**, **Large icons** and **Card background**: **Adaptive** (the default, the former Colored cards: app cards take the icon's color, and a contact card takes a pastel from the photo), **Surface style** (cards use the Surface style's fill) or **Custom color** (one color for every card). An update keeps Colored cards on as Adaptive. Tablets and unfolded foldables start with Large icons on. Contact photos take the chosen icon shape.
 - **Surface styles**: For you, Amoled, Dark, Transparent, Light and Flashbang, applied to the search bar, Settings cards, dialogs and menus. Optional **Compact search bar**.
-- **Home mode** (Settings > Home): **Minimal**, **History** or **Grid**. A new install starts in Grid, with a first page already filled with a row of apps; an existing install keeps the History home unless a mode was chosen.
+- **Home mode** (Settings > Home): **History** or **Grid**. A new install starts in Grid, with a first page already filled with a row of apps; an existing install keeps the History home unless a mode was chosen. A saved Minimal mode opens as Grid.
 - **Grid size**: Settings has a category for Home, Dock, History, App drawer, Search results and Hidden apps. Each has its own grid size card and a **name tags** switch, which shows or hides the names next to icons (name tags start on, except on the dock). A grid size card has a scroll wheel for columns, and Home and the dock also have one for rows, plus a small preview of your screen. Auto is the first stop on each wheel, and the default stop is ringed. On the card lists (History, App drawer, Search results and Hidden apps), Auto uses one column when the screen's smallest width divided by the font size is under 400, and two otherwise. Settings itself is always one column. A size change applies at once, and if it moves items, a notice offers Undo.
 - **Left-handed** mode mirrors the layout; right-handed is the default.
 - **Force portrait** (on by default).

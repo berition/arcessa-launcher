@@ -75,6 +75,15 @@ class HomeToDockTest {
         assertEquals(dock.size + 1, out.size)
     }
 
+    @Test fun dynamicDropOnATemporaryPageKeepsTheEmptySlots() {
+        // Temp page open: slots include the empty page. A drop there must not pack the dock (#192).
+        val dock = listOf("a", "b", "c", null, null, null, null, null, null, null)
+        val out = placed(HomeToDock.drop(dock, "new", 5, canReorder = true, dynamic = true, capacity = 50))
+        assertEquals("new", out[5])
+        assertEquals(listOf("a", "b", "c"), out.take(3))
+        assertTrue(out.size > 5)
+    }
+
     @Test fun genuinelyFullDockIsStillRefused() {
         assertTrue(HomeToDock.drop(listOf("browser", "maps", "a", "b", "c"), "clock", 0, canReorder = true, dynamic = false, capacity = 5) is HomeToDock.Drop.Full)
         assertTrue(HomeToDock.drop(listOf("browser"), "clock", 0, canReorder = true, dynamic = true, capacity = 1) is HomeToDock.Drop.Full)

@@ -28,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -122,7 +123,7 @@ fun FavoritesDock(
     onMoveToHome: ((HomeItem) -> Unit)? = null,
     /**
      * Dock > Grid size > Dynamic (#74): each row is sized on its own and fills the full width ([perRow] is what
-     * fits a row), there are no empty slots, and a drag saves only the packed order.
+     * fits a row). A single page packs; a kept later page keeps its slots so the page stays (#192).
      */
     dynamic: Boolean = false,
     /** Told whether a drag is on (from pickup until the drop has settled), so Home holds its size meanwhile (#91). */
@@ -139,10 +140,10 @@ fun FavoritesDock(
     /** Gets the dock's page count and current page whenever they change, for the dots under the dock (#182). */
     onPages: (count: Int, current: Int) -> Unit = { _, _ -> },
     /**
-     * Dock > Dock pages (#182): pages when the dock overflows. Separate from [dynamic]; with both on, each page
-     * holds [pageRows] rows of Dynamic-sized cards. Off, a Dynamic dock grows rows and any other scrolls its top row.
+     * Pages when Dynamic is on and the dock overflows the selected grid (#193). Each page holds [pageRows]
+     * rows of Dynamic-sized cards, capped at that grid. Off, overflow scrolls the top row sideways.
      */
-    pagesEnabled: Boolean = true,
+    pagesEnabled: Boolean = dynamic,
     /** The dock's rows (Settings > Grid size > Dock), which a page holds. For a Dynamic dock [rows] is what it draws. */
     pageRows: Int = rows,
 ) {
@@ -157,12 +158,33 @@ fun FavoritesDock(
         if (dynamic) DockGrid.dynamic(content.size, perRow) else DockGrid.of(content.size, slots, perRow, rows)
     }
     val byKey = remember(content) { content.filterNotNull().associateBy { it.key } }
+    // Pages (#182, #192): a temporary extra page can open while a drag rests on either edge, even from one page.
+    val rowsPerPage = if (dynamic) pageRows else rows
+    val pageSize = DockPages.pageSize(if (dynamic) perRow else grid.columns, rowsPerPage)
+    // 0 none, 1 after the last page, -1 before the first page (#192).
+    var tempPage by remember { mutableStateOf(0) }
+    val slotCount = when (tempPage) {
+        1 -> DockPages.slotCountWithTempPage(grid.slotCount, pageSize)
+        -1 -> grid.slotCount + pageSize
+        else -> grid.slotCount
+    }
     // Every slot of the grid has a key; an empty one has a placeholder that is never an item.
-    val keys = remember(content, grid.slotCount) { List(grid.slotCount) { content.getOrNull(it)?.key ?: dockEmptyKey(it) } }
+    val keys = remember(content, slotCount, tempPage, pageSize) {
+        val base = List(grid.slotCount) { content.getOrNull(it)?.key ?: dockEmptyKey(it) }
+        when (tempPage) {
+            -1 -> List(pageSize) { dockEmptyKey(-1 - it) } + base
+            1 -> base + List((slotCount - grid.slotCount).coerceAtLeast(0)) { dockEmptyKey(grid.slotCount + it) }
+            else -> base
+        }
+    }
     val reorder = rememberReorderState(
         keys = keys,
         enabled = reorderEnabled,
-        onReorder = { newKeys -> newKeys.map { byKey[it] }.let { onReorder(if (dynamic) DockSlots.packed(it) else it) } },
+        onReorder = { newKeys ->
+            newKeys.map { byKey[it] }.let { items ->
+                onReorder(if (dynamic) DockPages.keepPlacedPages(items, pageSize) else items)
+            }
+        },
         onClick = { key -> byKey[key]?.let(actions.onClick) },
         onLongClick = { key -> byKey[key]?.let(actions.onLongClick) },
         onBlocked = onReorderBlocked,
@@ -233,12 +255,13 @@ fun FavoritesDock(
     }
     // Pages (#182): more slots than the dock holds, when Dock pages is on. A Dynamic dock pages too then, each page
     // holding [pageRows] rows of [perRow] cards with Dynamic sizing; otherwise it grows rows instead.
-    val rowsPerPage = if (dynamic) pageRows else rows
-    val pageSize = DockPages.pageSize(if (dynamic) perRow else columns, rowsPerPage)
-    val paged = DockPages.paged(pagesEnabled, shownKeys.size, pageSize)
+    // A temporary page (#192) also draws the dock as pages, so a one-page dock can open another.
+    val paged = pagesEnabled && (tempPage != 0 || DockPages.paged(shownKeys.size, pageSize))
     // Dynamic with pages: how many slots each page's rows are sized by while a drag holds the sizes from before pickup.
     val restPages = if (dynamic) DockGrid.dynamic(restCount[0], perRow).slotCount else 0
-    val pageCount = if (paged) DockPages.pageCount(shownKeys.size, pageSize) else 1
+    // When Dock pages is on, the pager stays composed even for one page, so an edge hold can open a temporary page
+    // without remounting the drag (#192).
+    val pageCount = if (pagesEnabled) DockPages.pageCount(shownKeys.size.coerceAtLeast(1), pageSize) else 1
     val pager = rememberPagerState { pageCount }
     val pageScope = rememberCoroutineScope()
     /** Carries the view to the page [key] is on now (after a screen reader Move), when the dock has pages. */
@@ -252,9 +275,9 @@ fun FavoritesDock(
     val pageOccupied = remember(shownKeys, byKey, incoming) {
         shownKeys.map { k -> byKey[k] != null && !(incoming != null && k == incoming.key) }
     }
-    SideEffect { onPages(pageCount, if (paged) pager.currentPage.coerceIn(0, pageCount - 1) else 0) }
+    SideEffect { onPages(pageCount, if (pagesEnabled) pager.currentPage.coerceIn(0, pageCount - 1) else 0) }
     // The dragged favorite is drawn above the pages (they are clipped), where it was grabbed.
-    if (paged) reorder.hideLifted = { true } else reorder.hideLifted = { false }
+    if (pagesEnabled) reorder.hideLifted = { true } else reorder.hideLifted = { false }
     // The rows above the last filled one take no room at rest: they are drawn upwards out of the dock's own height.
     val restRows = frozenRows ?: grid.usedRows
     // Dynamic with pages: a page holds at most [pageRows] rows, so the dock never grows past them.
@@ -334,7 +357,7 @@ fun FavoritesDock(
         }
     }
 
-    if (!paged) SharedSlotGrid(
+    if (!pagesEnabled) SharedSlotGrid(
             count = shownKeys.size,
             columns = columns,
             maxRows = rows,
@@ -366,10 +389,59 @@ fun FavoritesDock(
         ) { index ->
             DockSlot(index, index)
         }
-    if (paged) {
+    fun extraTempKeys(): List<String> {
+        val extra = (DockPages.slotCountWithTempPage(grid.slotCount, pageSize) - grid.slotCount).coerceAtLeast(0)
+        return List(extra) { dockEmptyKey(grid.slotCount + it) }
+    }
+    fun leadingTempKeys(): List<String> = List(pageSize) { dockEmptyKey(-1 - it) }
+    fun openTempPage(before: Boolean) {
+        if (tempPage != 0 || pageCount >= DockPages.MAX_PAGES) return
+        if (before) {
+            tempPage = -1
+            reorder.prependSlots(leadingTempKeys())
+        } else {
+            tempPage = 1
+            reorder.appendSlots(extraTempKeys())
+        }
+    }
+    fun closeTempPage() {
+        when (tempPage) {
+            1 -> reorder.dropTrailingSlots(extraTempKeys().size)
+            -1 -> reorder.dropLeadingSlots(pageSize)
+            else -> return
+        }
+        tempPage = 0
+    }
+    suspend fun goToEdgePage(side: Int, pages: Int): Boolean {
+        val next = DockPages.edgeTarget(pager.currentPage, side, pages, leftHanded, allowTempPage = pagesEnabled && tempPage == 0) ?: return false
+        if (next < 0) {
+            openTempPage(before = true)
+            snapshotFlow { pager.pageCount }.first { it > pages }
+            pager.animateScrollToPage(0)
+            return true
+        }
+        if (next >= pages) {
+            openTempPage(before = false)
+            snapshotFlow { pager.pageCount }.first { it > next }
+        }
+        pager.animateScrollToPage(next)
+        // Back on a page that already existed: the temporary page was not kept.
+        if (tempPage == 1 && next < pages) closeTempPage()
+        if (tempPage == -1 && next > 0) {
+            closeTempPage()
+            pager.scrollToPage((next - 1).coerceAtLeast(0))
+        }
+        return true
+    }
+    // A drag that ends, or a Home hover that leaves, drops a temporary page that was not kept by a placement (#192).
+    LaunchedEffect(reorder.isBusy, fromHome?.hover, tempPage) {
+        if (tempPage != 0 && !reorder.isBusy && fromHome?.hover == null) closeTempPage()
+    }
+    if (pagesEnabled) {
         // Resting the dragged favorite on a side edge carries the view to the page next door, as on Home.
+        // On either end the edge opens a temporary page (#192), including from a dock that has one page.
         val edgePx = with(LocalDensity.current) { DockPageEdgeZone.toPx() }
-        LaunchedEffect(pager, leftHanded, edgePx) {
+        LaunchedEffect(pager, leftHanded, edgePx, pagesEnabled) {
             snapshotFlow {
                 val point = reorder.dragPoint
                 val size = reorder.containerSize
@@ -382,9 +454,7 @@ fun FavoritesDock(
             }.distinctUntilChanged().collectLatest { side ->
                 if (side != 0) {
                     delay(DOCK_PAGE_EDGE_DWELL_MILLIS)
-                    val pages = pager.pageCount
-                    DockPages.edgeTarget(pager.currentPage, side, pages, leftHanded)?.let {
-                        pager.animateScrollToPage(it)
+                    if (goToEdgePage(side, pager.pageCount)) {
                         // The pages moved under the still finger: take the slot now under it as the target.
                         reorder.dragPoint?.let(reorder::dragTo)
                     }
@@ -393,7 +463,7 @@ fun FavoritesDock(
         }
         // A Home item dragged onto the dock and rested on a side edge carries the view to the page next door too.
         // Only which side the finger is on is tracked, so moving within a side doesn't restart the dwell.
-        LaunchedEffect(pager, leftHanded, edgePx, fromHome) {
+        LaunchedEffect(pager, leftHanded, edgePx, fromHome, pagesEnabled) {
             val target = fromHome ?: return@LaunchedEffect
             snapshotFlow {
                 val point = target.windowPoint?.takeIf { target.hover != null }
@@ -407,13 +477,12 @@ fun FavoritesDock(
             }.distinctUntilChanged().collectLatest { side ->
                 if (side != 0) {
                     delay(DOCK_PAGE_EDGE_DWELL_MILLIS)
-                    DockPages.edgeTarget(pager.currentPage, side, pager.pageCount, leftHanded)?.let { next ->
-                        pager.animateScrollToPage(next)
-                        target.refreshHover()
-                    }
+                    if (goToEdgePage(side, pager.pageCount)) target.refreshHover()
                 }
             }
         }
+    }
+    if (pagesEnabled) {
         Box(
             modifier
                 .fillMaxWidth()
@@ -436,7 +505,11 @@ fun FavoritesDock(
                 key = { it },
             ) { page ->
                 val pageSlots = DockPages.slotsOf(page, shownKeys.size, pageSize)
-                val pageCountOnPage = pageSlots.count()
+                // Dynamic packs each page at rest, so a kept page shows its favorites without empty holes (#192, #193).
+                val pageKeys = if (dynamic && !reorder.isBusy && incoming == null) {
+                    pageSlots.map { shownKeys[it] }.filter { byKey[it] != null }
+                } else pageSlots.map { shownKeys[it] }
+                val pageCountOnPage = pageKeys.size
                 val pageCorners = if (dynamic) {
                     dynamicDockCorners(pageCountOnPage, perRow, leftHanded)
                 } else dockGridPageCorners(pageOccupied, columns, rows, page, leftHanded)
@@ -454,9 +527,10 @@ fun FavoritesDock(
                     heightRows = if (dynamic || reorder.isBusy) null else rows,
                     dynamicRowCapacity = if (dynamic) perRow else null,
                     dynamicSizingCount = if (dynamic && reorder.isBusy) DockPages.slotsOf(page, restPages, pageSize).count() else null,
-                    slotKey = { shownKeys[pageSlots.first + it] },
+                    slotKey = { pageKeys[it] },
                 ) { local ->
-                    DockSlot(pageSlots.first + local, if (dynamic) pageSlots.first + local else local, pageCorners.getOrNull(local))
+                    val index = shownKeys.indexOf(pageKeys[local]).takeIf { it >= 0 } ?: (pageSlots.first + local)
+                    DockSlot(index, if (dynamic) local else local, pageCorners.getOrNull(local))
                 }
             }
             // The dragged favorite, drawn here so the clipped pages never hide it when it crosses to another page.

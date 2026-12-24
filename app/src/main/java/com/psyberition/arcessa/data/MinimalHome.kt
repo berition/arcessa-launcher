@@ -1,7 +1,7 @@
 package com.psyberition.arcessa.data
 
 /**
- * The rules of the Minimal home mode: the home screen is the dock and the search bar, and the history
+ * The rules of the history slider on Grid home: the history stays hidden until asked for, and
  * stays out of the way until it is asked for. Kept free of Compose so the rules can be unit tested.
  */
 object MinimalHome {
@@ -58,11 +58,11 @@ object MinimalHome {
     fun revealsOnSwipe(totalDragDp: Float): Boolean = totalDragDp <= -SWIPE_UP_DP
 
     /**
-     * Whether the modes whose home is not the history itself (Minimal, and Grid, #150) keep the history
+     * Whether the modes whose home is not the history itself (Grid, #150) keep the history
      * out of the way until it is asked for with the swipe up, Show history or the search bar.
      * History mode always shows it.
      */
-    fun hasSlider(mode: HomeMode): Boolean = mode == HomeMode.Minimal || mode == HomeMode.Grid
+    fun hasSlider(mode: HomeMode): Boolean = mode == HomeMode.Grid
 
     /**
      * One drag on a Grid home page, watched without taking it, so the pages, items, widgets and the page

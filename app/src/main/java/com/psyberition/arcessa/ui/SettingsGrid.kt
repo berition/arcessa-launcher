@@ -159,7 +159,6 @@ object SettingId {
     const val Wallpaper = "wallpaper"
     const val CardsNameTags = "name_tags_cards"
     const val DrawerExcludeFavorites = "drawer_exclude_favorites"
-    const val DockPages = "dock_pages"
     const val Updates = "updates"
     const val ImportExport = "import_export"
     const val SendFeedback = "send_feedback"
@@ -229,8 +228,6 @@ fun buildSettingEntries(
     importExport: Boolean = false,
     /** Dock > Grid size > Dynamic (#74). */
     dockDynamic: Boolean = false,
-    /** Dock > Dock pages (#182), separate from Dynamic. */
-    dockPages: Boolean = true,
 ): List<SettingEntry> {
     val cardsStyle = SurfaceAreas.cardsStyle(style.cardBackground)
 
@@ -281,7 +278,7 @@ fun buildSettingEntries(
         val label = surface.label
         val description = when (surface) {
             GridSurface.Home -> "The columns and rows of each home page. Auto columns follow the screen and Auto rows take what fits"
-            GridSurface.Dock -> "How many favorites sit in a row and how many rows the dock has. Auto columns fill the width, and Auto rows add a row as the dock fills, up to what the screen allows"
+            GridSurface.Dock -> "How many favorites sit in a row and how many rows the dock has. Auto columns fill the width, and Auto rows add a row as the dock fills, up to what the screen allows. With Dynamic on, this size is the maximum for a page"
             GridSurface.Drawer -> "The columns of the app drawer. Hidden apps uses it too. Auto picks one or two by screen size"
             else -> "The columns of the " + label.lowercase() + " list. Auto picks one or two by screen size"
         }
@@ -380,8 +377,8 @@ fun buildSettingEntries(
         SettingEntry(
             SettingId.HomeMode, "Home mode", SettingKind.Choice, category = SettingsCategory.Home,
             subtitle = homeModeLabel,
-            description = "What sits above the search bar while you aren't typing. History shows your recent apps, contacts and shortcuts. Grid is a home page you set up yourself: search for something, then press, hold and drag it up there. Minimal shows just your dock and the search bar",
-            keywords = "home screen page mode free arrange arrangement layout grid icons drag place pin desktop classic history minimal",
+            description = "What sits above the search bar while you aren't typing. History shows your recent apps, contacts and shortcuts. Grid is a home page you set up yourself: search for something, then press, hold and drag it up there. Swipe up or tap the search bar to see your history",
+            keywords = "home screen page mode free arrange arrangement layout grid icons drag place pin desktop classic history",
             iconRes = R.drawable.ic_home,
         ),
         grid(SettingsCategory.Home, GridSurface.Home, "Grid size"),
@@ -421,14 +418,6 @@ fun buildSettingEntries(
             description = "Custom keeps the order you drag your favorites into. Recent puts the last opened first, and Most used the ones you open most. The first one is always the one nearest your thumb. Counts stay on this device, and Custom comes back as you left it",
             keywords = "dock favorites order sort sorting recent most used frequent custom arrange drag reorder",
             iconRes = R.drawable.ic_star,
-        ),
-        SettingEntry(
-            SettingId.DockPages, "Dock pages", SettingKind.Toggle, category = SettingsCategory.Dock,
-            description = "On, a dock with more favorites than it holds is split into swipeable pages, each holding " +
-                "what the dock holds. Off, the dock keeps its earlier overflow: a Dynamic dock grows rows, and any " +
-                "other dock scrolls its top row sideways. Separate from Dynamic, so either can be on with the other",
-            keywords = "dock pages page swipe overflow dynamic favorites",
-            checked = dockPages,
         ),
     ))
 
@@ -866,4 +855,7 @@ internal fun switchShape(corners: CardCorners?, outerRight: Boolean, height: Dp)
         AbsoluteRoundedCornerShape(topLeft = outer(corners.topLeft), topRight = round, bottomRight = round, bottomLeft = outer(corners.bottomLeft))
     }
 }
+
+/** Whether Settings should animate the category pager from [currentPage] to [target] (#180). */
+internal fun settingsPagerAnimates(target: Int, currentPage: Int): Boolean = target >= 0 && target != currentPage
 

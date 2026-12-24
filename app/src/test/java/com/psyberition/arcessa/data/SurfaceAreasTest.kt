@@ -21,6 +21,11 @@ class SurfaceAreasTest {
         assertEquals(AreaStyle.Auto, SurfaceAreas.options(SurfaceArea.Home)[2])
         assertFalse(AreaStyle.Adaptive in SurfaceAreas.options(SurfaceArea.Dock))
         assertTrue(AreaStyle.Adaptive in SurfaceAreas.options(SurfaceArea.Cards))
+        assertEquals(AreaStyle.Adaptive, SurfaceAreas.options(SurfaceArea.Cards).first())
+        assertEquals(
+            listOf(AreaStyle.Adaptive, AreaStyle.Dark, AreaStyle.Transparent, AreaStyle.Auto, AreaStyle.ForYou, AreaStyle.Custom),
+            SurfaceAreas.options(SurfaceArea.Cards),
+        )
     }
 
     @Test
@@ -44,8 +49,10 @@ class SurfaceAreasTest {
     @Test
     fun cardsStyleRoundTripsThroughCardBackground() {
         for (style in SurfaceAreas.options(SurfaceArea.Cards)) assertEquals(style, SurfaceAreas.cardsStyle(SurfaceAreas.cardBackground(style)))
-        // The old default, Surface style, is Auto.
+        // Surface style stays Auto. Never saved is Adaptive.
         assertEquals(AreaStyle.Auto, SurfaceAreas.cardsStyle(CardBackground.Surface))
+        assertEquals(AreaStyle.Adaptive, SurfaceAreas.cardsStyle(CardBackground.Adaptive))
+        assertEquals(AreaStyle.Adaptive, SurfaceAreas.cardsStyle(com.psyberition.arcessa.data.IconStyle().cardBackground))
         assertEquals(CardFillSpec.Style(SurfaceStyle.Dark), cardFillSpec(CardBackground.Dark, 0, false, null, null, false))
     }
 

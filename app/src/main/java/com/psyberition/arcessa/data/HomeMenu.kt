@@ -6,8 +6,7 @@ enum class HomeMenuItem { AddWidget, Wallpaper }
 object HomeMenu {
     /**
      * The entries of the empty-space menu on the home of [mode]. Widgets live on the Grid home only, so only Grid
-     * offers Add widget (and Wallpaper). The History home and Minimal's home (hidden or with its history revealed)
-     * offer Wallpaper only.
+     * offers Add widget (and Wallpaper). The History home offers Wallpaper only.
      */
     fun items(mode: HomeMode): List<HomeMenuItem> =
         if (mode == HomeMode.Grid) listOf(HomeMenuItem.AddWidget, HomeMenuItem.Wallpaper)

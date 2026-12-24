@@ -19,9 +19,13 @@ class CardBackgroundTest {
         assertEquals(CardBackground.Adaptive, CardBackground.resolve(null, legacyColoredCards = true))
     }
 
-    @Test fun coloredCardsOffOrNeverSetBecomesSurfaceStyle() {
-        assertEquals(CardBackground.Surface, CardBackground.resolve(null, legacyColoredCards = false))
-        assertEquals(CardBackground.Surface, IconStyle().cardBackground)
+    @Test fun neverSetBecomesAdaptive() {
+        assertEquals(CardBackground.Adaptive, CardBackground.resolve(null, legacyColoredCards = false))
+        assertEquals(CardBackground.Adaptive, IconStyle().cardBackground)
+    }
+
+    @Test fun coloredCardsOffAndNeverSavedBecomesAdaptive() {
+        assertEquals(CardBackground.Adaptive, CardBackground.resolve(null, legacyColoredCards = false))
     }
 
     @Test fun legacyFullCardShapeBecomesAdaptive() {
@@ -32,8 +36,9 @@ class CardBackgroundTest {
         assertEquals(CardBackground.Custom, CardBackground.resolve("Custom", legacyColoredCards = true))
         assertEquals(CardBackground.Surface, CardBackground.resolve("Surface", legacyColoredCards = true))
         assertEquals(CardBackground.Adaptive, CardBackground.resolve("Adaptive", legacyColoredCards = false))
-        // An unknown saved value falls back to the migration.
+        // An unknown saved value falls back to the default.
         assertEquals(CardBackground.Adaptive, CardBackground.resolve("Nope", legacyColoredCards = true))
+        assertEquals(CardBackground.Adaptive, CardBackground.resolve("Nope", legacyColoredCards = false))
     }
 
     @Test fun onlyAdaptiveDrawsGlyphOnlyIcons() {

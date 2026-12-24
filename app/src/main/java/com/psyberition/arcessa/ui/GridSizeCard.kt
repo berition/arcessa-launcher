@@ -240,7 +240,7 @@ private fun GridPreview(state: GridCardState, modifier: Modifier = Modifier) {
                     }
                 }
                 state.surface == GridSurface.Dock -> {
-                    val iconDp = if (state.columns != null) base * GridSize.iconScale(columns) else base
+                    val iconDp = base * GridSize.dockIconScale(state.columns)
                     val item = iconDp + 16f
                     val scrolls = columns * item > wDp - 24f
                     val pitch = if (scrolls || columns == 1) item + 6f else (wDp - 24f) / columns

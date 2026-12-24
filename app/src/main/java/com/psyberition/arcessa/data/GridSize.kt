@@ -120,6 +120,12 @@ object GridSize {
         else -> 0.66f
     }
 
+    /**
+     * Dock cards keep the Auto icon size. A chosen dock column count changes how many cards fit a
+     * row, not the card size (#190). [columns] is ignored; card lists still use [iconScale].
+     */
+    fun dockIconScale(columns: Int? = null): Float = 1f
+
     /** Whether cards at [columns] columns are tiles (icon above its name) rather than icon-beside-name cards. */
     fun isTile(columns: Int): Boolean = columns >= TILE_MIN_COLUMNS
 

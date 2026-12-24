@@ -7,7 +7,7 @@ import kotlin.math.floor
  * Which home a widget sits on. Only the Grid home has widgets: [Grid] widgets live on a Grid home page, next to
  * items the user placed. [History] is kept so widgets saved on the History home by 1.6.0-beta.1 still read back
  * (see [WidgetLayout.withoutLegacy]); they are dropped when the widgets are loaded, and nothing puts a widget
- * on History or Minimal any more.
+ * on History any more.
  */
 enum class WidgetSurface(val id: String) {
     Grid("grid"),
@@ -121,13 +121,55 @@ object WidgetLayout {
     }
 
     /**
+     * Extra fraction of a cell past the midpoint before a resize leaves its current snap (#165).
+     * Without it the size flickers when the finger sits on a boundary; with a large value the first
+     * snap asks for too much travel and later snaps feel slack.
+     */
+    const val RESIZE_HYSTERESIS = 0.12f
+
+    /**
+     * Whole-cell snap of [deltaPx] on cells [cellPx] wide, holding [heldSnap] until the finger is
+     * clearly past the next midpoint. The first snap and every later one use the same threshold, so
+     * one step does not ask for half a cell and the next for a whole cell (#165).
+     */
+    fun snapResize(deltaPx: Float, cellPx: Float, heldSnap: Int): Int {
+        if (cellPx <= 0f) return heldSnap
+        val raw = deltaPx / cellPx
+        var snap = heldSnap
+        val leave = 0.5f + RESIZE_HYSTERESIS
+        while (raw >= snap + leave) snap++
+        while (raw <= snap - leave) snap--
+        return snap
+    }
+
+    /** How many cells [held] has already moved from [rect] on [edge]. */
+    fun heldResizeSnap(rect: CellRect, held: CellRect, edge: Int): Int = when (edge) {
+        0 -> held.column - rect.column
+        1 -> held.colSpan - rect.colSpan
+        2 -> rect.rowSpan - held.rowSpan
+        else -> held.rowSpan - rect.rowSpan
+    }
+
+    /**
      * The rect a widget covering [rect] takes while the handle of [edge] (0 left, 1 right, 2 top, 3 bottom) has been
      * dragged by ([dx], [dy]) px, on cells [cellW] x [cellH] px: whole cells, within [limits] and the grid (#146).
      * Row 0 is the bottom row, so dragging the bottom edge down (positive [dy]) makes it taller.
+     * [held] is the size currently previewed, so snapping uses hysteresis from that size (#165).
      */
-    fun resizeDrag(rect: CellRect, edge: Int, dx: Float, dy: Float, cellW: Float, cellH: Float, limits: SpanLimits, columns: Int, rows: Int): CellRect {
-        val dc = Math.round(dx / cellW)
-        val dr = Math.round(dy / cellH)
+    fun resizeDrag(
+        rect: CellRect,
+        edge: Int,
+        dx: Float,
+        dy: Float,
+        cellW: Float,
+        cellH: Float,
+        limits: SpanLimits,
+        columns: Int,
+        rows: Int,
+        held: CellRect = rect,
+    ): CellRect {
+        val dc = snapResize(dx, cellW, heldResizeSnap(rect, held, edge))
+        val dr = snapResize(dy, cellH, heldResizeSnap(rect, held, edge))
         val wanted = when (edge) {
             0 -> rect.copy(column = rect.column + dc, colSpan = rect.colSpan - dc)
             1 -> rect.copy(colSpan = rect.colSpan + dc)

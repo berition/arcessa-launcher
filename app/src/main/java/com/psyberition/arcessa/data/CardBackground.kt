@@ -11,10 +11,10 @@ import kotlin.math.roundToInt
  * It replaces the former "Colored cards" toggle.
  */
 enum class CardBackground(val label: String, val summary: String) {
-    /** Cards follow the selected Surface style, like search, settings and dialogs. The default. */
+    /** Cards follow the selected Surface style, like search, settings and dialogs. */
     Surface("Surface style", "Cards follow the Surface style"),
 
-    /** The former "Colored cards": app cards use the icon's background colour, contacts a pastel from the photo. */
+    /** The former "Colored cards": app cards use the icon's background colour, contacts a pastel from the photo. The default. */
     Adaptive("Adaptive", "Each card takes its icon's color"),
 
     /** One colour picked by the user for every card. */
@@ -40,13 +40,13 @@ enum class CardBackground(val label: String, val summary: String) {
         const val DEFAULT_CUSTOM_COLOR: Int = 0xFF3F51B5.toInt()
 
         /**
-         * The saved choice. A saved [PREF] wins; otherwise the former "Colored cards" toggle is migrated:
-         * on (or a saved "Full card" shape from 0.3.1 to 0.6.0) becomes [Adaptive], off or never set
-         * becomes [Surface].
+         * The saved choice. A saved [PREF] wins, so a Cards choice already stored stays as it is.
+         * Otherwise the former "Colored cards" toggle is migrated: on (or a saved "Full card" shape
+         * from 0.3.1 to 0.6.0) becomes [Adaptive]. Never saved becomes [Adaptive], the Cards default.
          */
         fun resolve(stored: String?, legacyColoredCards: Boolean, legacyFullCard: Boolean = false): CardBackground {
             entries.firstOrNull { it.name == stored }?.let { return it }
-            return if (legacyColoredCards || legacyFullCard) Adaptive else Surface
+            return Adaptive
         }
     }
 }

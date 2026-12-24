@@ -71,7 +71,7 @@ import com.psyberition.arcessa.update.Distribution
 
 /**
  * The category dock's icons: the size of the app icons on the favorites dock (#86, #135, #164). That is
- * [dockIconSize], which already follows Large icons and shrinks with a chosen dock column count.
+ * [dockIconSize], which follows Large icons and stays the Auto dock size when the dock column count changes (#190).
  */
 
 /** Gap between category buttons: the gap between dock cards. */
@@ -184,7 +184,7 @@ fun CategoryDockDots(
     if (dots.count > 1) {
         val surface = LocalSurface.current
         Row(
-            if (besideHomeDots) modifier else modifier.fillMaxWidth().padding(horizontal = SearchBarSideMargin),
+            if (besideHomeDots) modifier else modifier.fillMaxWidth().padding(horizontal = PageIndicatorSideIndent),
             horizontalArrangement = Arrangement.spacedBy(6.dp, if (pageIndicatorOnLeft(leftHanded)) Alignment.Start else Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
