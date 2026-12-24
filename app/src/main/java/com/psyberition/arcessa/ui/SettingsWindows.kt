@@ -80,13 +80,6 @@ private val CategoryGap = CardSpacing
 private val DotsHeight = 10.dp
 
 /**
- * The category dock's height: the buttons (a dock row's height) and a little room over them. Its page dots sit
- * in the gap under it, between the dock and the search bar (#149).
- */
-@Composable
-fun categoryDockHeight(dockIconSize: Dp): Dp = dockRowHeight(dockIconSize, false) + 4.dp
-
-/**
  * The gap under the category dock: the usual [DockGap] plus the strip its page dots left, so the buttons stay
  * where they were and the dots sit centred between the buttons and the search bar (#149).
  */

@@ -20,17 +20,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Height the optional dock takes above the search pill, including its gap. */
-internal fun dockSpace(hasDock: Boolean, dockHeight: Dp, dockGap: Dp = DockGap): Dp =
-    if (hasDock && dockHeight > 0.dp) dockHeight + dockGap else 0.dp
+/**
+ * The bottom chrome every screen with a search bar shares (#185): the search bar, the optional dock above it,
+ * the page-indicator slot between them, and the content gap above that. [ListPageFrame] lays it out, and these
+ * metrics size it, so no screen picks its own dock gap.
+ *
+ * The slot under a dock is always [CategoryDockGap], whether or not page dots show in it, so the dock and the
+ * content above it sit at the same height on Home (History and Grid), Settings, and the other pages.
+ */
+internal val BottomChromeDockGap: Dp get() = CategoryDockGap
+
+/** Height the optional dock takes above the search pill, including the page-indicator slot under it. */
+internal fun dockSpace(hasDock: Boolean, dockHeight: Dp): Dp =
+    if (hasDock && dockHeight > 0.dp) dockHeight + BottomChromeDockGap else 0.dp
 
 /**
  * The strip between the search bar and what is above it: the [DockGap] under the dock, or with no dock the
  * [CardSpacing] * 2 the grid already keeps above the search bar. Always there, whether or not a page indicator
  * shows in it, so showing or hiding one never moves anything (#149).
  */
-internal fun pageIndicatorGap(hasDock: Boolean, dockGap: Dp = DockGap): Dp =
-    if (hasDock) dockGap else CardSpacing * 2
+internal fun pageIndicatorGap(hasDock: Boolean): Dp =
+    if (hasDock) BottomChromeDockGap else CardSpacing * 2
 
 /**
  * Whether a page indicator (home or dock) sits at the left edge: on the thumb's side, so left in Lefty Mode and
@@ -84,8 +94,6 @@ fun ListPageFrame(
      * dock, the grid or the search bar (#149).
      */
     pageIndicator: (@Composable () -> Unit)? = null,
-    /** The gap between the dock and the search bar, which holds [pageIndicator] ([DockGap] by default). */
-    dockGap: Dp = DockGap,
     grid: @Composable (frost: Modifier, contentPadding: PaddingValues) -> Unit,
 ) {
     val safe = WindowInsets.safeDrawing.asPaddingValues()
@@ -93,7 +101,7 @@ fun ListPageFrame(
         .asPaddingValues().calculateBottomPadding()
 
     // From the screen bottom to the top of the search pill.
-    val dockSpace = dockSpace(dock != null, dockHeight, dockGap)
+    val dockSpace = dockSpace(dock != null, dockHeight)
     val searchAreaBottom = searchAreaHeight(bottomInset, searchBarHeight, dockSpace)
 
     CompositionLocalProvider(LocalSearchBarHeight provides searchBarHeight) {
@@ -123,7 +131,7 @@ fun ListPageFrame(
             // With the dock, its gap; with no dock, the grid's bottom padding above the search bar (the strip is
             // drawn over the grid, which keeps clear of it).
             Box(
-                Modifier.fillMaxWidth().height(pageIndicatorGap(dockSpace > 0.dp, dockGap)),
+                Modifier.fillMaxWidth().height(pageIndicatorGap(dockSpace > 0.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 pageIndicator?.invoke()

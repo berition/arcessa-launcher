@@ -377,7 +377,7 @@ fun HistoryScreen(
         val cardHeightDp = gridCardHeight(gridIconSize(iconSize, historyColumns), historyColumns, historySpec.labels)
         val fit = History.fitCount(
             availableDp = (windowHeight - safeTop - TopContentExtraPadding -
-                searchAreaHeight(navBottom, searchBarHeight, dockSpace(true, dockHeight, CategoryDockGap))).value,
+                searchAreaHeight(navBottom, searchBarHeight, dockSpace(true, dockHeight))).value,
             cardDp = cardHeightDp.value,
             spacingDp = CardSpacing.value,
             columns = historyColumns,
@@ -410,9 +410,6 @@ fun HistoryScreen(
         ListPageFrame(
             searchBarHeight = searchBarHeight,
             dockHeight = homeDockHeight,
-            // The same gap under the dock as Settings keeps under its category dock, in every home mode, so
-            // switching between History and Settings doesn't move the dock or the page (#185).
-            dockGap = CategoryDockGap,
             pageIndicator = if (homeDotsShown || dockDotsShown) ({
                 val homeDots: @Composable (Boolean) -> Unit = { beside ->
                     HomePageDots(
