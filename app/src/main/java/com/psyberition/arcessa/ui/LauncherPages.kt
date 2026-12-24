@@ -152,7 +152,8 @@ fun HistoryScreen(
     // The dock is slots (see [DockSlots]): every slot up to the last filled one, in slot order, never capped;
     // what doesn't fit columns x rows scrolls in the overflow row, so every favorite stays reachable.
     // Dynamic packs the favorites (no empty slots); each row is sized on its own and fills the width (5 + 2, not 4 + 3).
-    val dockItems = remember(dockSlotItems, dockDynamic) { DockSlots.drawn(dockSlotItems).let { if (dockDynamic) it.filterNotNull() else it } }
+    // Keep empty slots up to the last favorite so a kept Dynamic page is not packed away (#192).
+    val dockItems = remember(dockSlotItems) { DockSlots.drawn(dockSlotItems) }
     val dockPageSize = DockPages.pageSize(dockPerRow, dockRows)
     val dockGrid = if (dockDynamic) {
         // One page of Dynamic cards, capped at the selected grid; overflow is further pages, not extra rows.

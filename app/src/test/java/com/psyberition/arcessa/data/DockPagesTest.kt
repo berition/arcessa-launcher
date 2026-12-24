@@ -58,8 +58,9 @@ class DockPagesTest {
         // A one-page dock: the edge away from the thumb opens page 1 when a temporary page is allowed (#192).
         assertNull(DockPages.edgeTarget(0, -1, 1, leftHanded = false))
         assertEquals(1, DockPages.edgeTarget(0, -1, 1, leftHanded = false, allowTempPage = true))
-        assertNull(DockPages.edgeTarget(0, 1, 1, leftHanded = false, allowTempPage = true))
+        assertEquals(-1, DockPages.edgeTarget(0, 1, 1, leftHanded = false, allowTempPage = true))
         assertEquals(1, DockPages.edgeTarget(0, 1, 1, leftHanded = true, allowTempPage = true))
+        assertEquals(-1, DockPages.edgeTarget(0, -1, 1, leftHanded = true, allowTempPage = true))
         // Past the last existing page of a paged dock too.
         assertEquals(3, DockPages.edgeTarget(2, -1, 3, leftHanded = false, allowTempPage = true))
         // Not past the page cap.
@@ -85,5 +86,21 @@ class DockPagesTest {
         assertFalse(DockSlots.hasRoom(onePageFull, LinkState(), DockPages.addCapacity(5, dynamic = false)))
         assertTrue(DockSlots.hasRoom(onePageFull, LinkState(), DockPages.addCapacity(5, dynamic = true)))
         assertEquals(onePageFull + "app:new", Favorites.add(onePageFull, "app:new", LinkState()))
+    }
+
+    @Test fun placingOnATemporaryPageKeepsItWhenThePackedCountWouldFit() {
+        // 3 favorites, page size 5: packing would fit one page. Placing on the temporary page must keep page 2.
+        val placed = listOf("a", "b", "c", null, null, "new")
+        assertEquals(4, placed.filterNotNull().size)
+        assertTrue(DockPages.pageCount(placed.filterNotNull().size, 5) == 1)
+        val kept = DockPages.keepPlacedPages(placed, 5)
+        assertEquals(placed, kept)
+        assertEquals(2, DockPages.pageCount(kept.size, 5))
+        // A single page still packs.
+        assertEquals(listOf("a", "b", "c"), DockPages.keepPlacedPages(listOf("a", null, "b", "c"), 5))
+        // A page inserted before the first keeps the shifted favorites on the following page.
+        val before = listOf("new", null, null, null, null, "a", "b", "c")
+        assertEquals(before, DockPages.keepPlacedPages(before, 5))
+        assertEquals(2, DockPages.pageCount(DockPages.keepPlacedPages(before, 5).size, 5))
     }
 }

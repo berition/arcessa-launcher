@@ -66,8 +66,8 @@ object DockPages {
     /**
      * The page a drag on [page] goes to when the finger rests on the left ([side] -1) or right (+1) edge of the
      * dock: the next page is on the side away from the thumb, as the pages are swiped. Null at the ends.
-     * With [allowTempPage], the edge away from the thumb on the last page returns [pageCount], the temporary
-     * page that hold should open (#192), unless the dock already has [MAX_PAGES] pages.
+     * With [allowTempPage], an edge past either end returns the temporary page that hold should open (#192):
+     * [pageCount] after the last page, or -1 before the first, unless the dock already has [MAX_PAGES] pages.
      */
     fun edgeTarget(
         page: Int,
@@ -81,8 +81,19 @@ object DockPages {
         val delta = if (leftHanded) side else -side
         val next = page + delta
         if (next in 0 until pageCount) return next
-        if (allowTempPage && next == pageCount && pageCount < maxPages.coerceAtLeast(1)) return next
+        if (!allowTempPage || pageCount >= maxPages.coerceAtLeast(1)) return null
+        if (next == pageCount) return next
+        if (next < 0 && page == 0) return -1
         return null
+    }
+
+    /**
+     * Slots to save after a Dynamic placement. A single page still packs. When the last favorite sits on a
+     * later page, the slots stay as placed so that page is kept even if the packed count would fit earlier (#192).
+     */
+    fun <T : Any> keepPlacedPages(slots: List<T?>, pageSize: Int): List<T?> {
+        val trimmed = slots.take(slots.indexOfLast { it != null } + 1)
+        return if (trimmed.size <= pageSize.coerceAtLeast(1)) trimmed.filterNotNull() else trimmed
     }
 
     /** How many slots to draw when a temporary extra page is open: enough to fill every page, including the new one. */
