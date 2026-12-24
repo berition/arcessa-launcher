@@ -15,6 +15,8 @@ import com.psyberition.arcessa.data.HomeLayout
 import com.psyberition.arcessa.data.HomePages
 import com.psyberition.arcessa.data.ItemKeys
 import com.psyberition.arcessa.data.LinkState
+import com.psyberition.arcessa.data.LinkedShortcut
+import com.psyberition.arcessa.data.LinkedShortcuts
 import com.psyberition.arcessa.data.ShortcutEntry
 import com.psyberition.arcessa.data.filterByLabel
 
@@ -40,11 +42,17 @@ data class AppItem(val app: AppEntry) : HomeItem {
 }
 
 /**
- * A contact card. [linkedCount] > 0 shows the link badge. [iconSource] is the key of the linked
- * item whose icon replaces the contact's photo, or null for the photo.
+ * A contact card. [linkedCount] is every linked child, for Unlink all. [showLinkBadge] is true
+ * only when a child is beyond the usual phone and messaging shortcuts (#194). [iconSource] is
+ * the key of the linked item whose icon replaces the contact's photo, or null for the photo.
  */
 @Immutable
-data class ContactItem(val contact: ContactEntry, val linkedCount: Int, val iconSource: String?) : HomeItem {
+data class ContactItem(
+    val contact: ContactEntry,
+    val linkedCount: Int,
+    val iconSource: String?,
+    val showLinkBadge: Boolean,
+) : HomeItem {
     override val key get() = contact.key
     override val label get() = contact.name
     override val iconKey get() = iconSource ?: contact.key
@@ -185,7 +193,10 @@ class Directory(
     fun contactItem(contact: ContactEntry): ContactItem {
         val kids = links.childrenOf(contact.key).filterNot(::isConcealed)
         val choice = links.photoChoice[contact.key]?.takeIf { it in kids && labelOf(it) != null }
-        return ContactItem(contact, kids.size, choice)
+        val showLinkBadge = LinkedShortcuts.showsLinkBadge(kids) { key ->
+            shortcut(key)?.let { LinkedShortcut(it.key, it.label, it.packageName, it.appLabel, it.categories) }
+        }
+        return ContactItem(contact, kids.size, choice, showLinkBadge)
     }
 
     /**

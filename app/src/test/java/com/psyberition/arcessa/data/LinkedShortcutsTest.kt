@@ -1,6 +1,7 @@
 package com.psyberition.arcessa.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -101,5 +102,25 @@ class LinkedShortcutsTest {
         // A DM named differently from the contact says which conversation it is.
         assertEquals("Message Jane Doe on Discord, janed", LinkedShortcuts.openDescription(discordDm, "Jane Doe"))
         assertEquals("Unlink janed on Discord from Jane Doe", LinkedShortcuts.unlinkDescription(discordDm, "Jane Doe"))
+    }
+
+    private fun badge(vararg items: Pair<String, LinkedShortcut?>): Boolean {
+        val byKey = items.toMap()
+        return LinkedShortcuts.showsLinkBadge(items.map { it.first }, byKey::get)
+    }
+
+    @Test fun theLinkBadgeHidesWhenTheOnlyLinksArePhoneAndMessaging() {
+        assertFalse(badge(whatsappCall.key to whatsappCall))
+        assertFalse(badge(signal.key to signal))
+        assertFalse(badge(whatsappCall.key to whatsappCall, signal.key to signal, whatsappMessage.key to whatsappMessage))
+        assertFalse(LinkedShortcuts.showsLinkBadge(emptyList()) { null })
+    }
+
+    @Test fun theLinkBadgeShowsWhenAContactHasALinkBeyondPhoneAndMessaging() {
+        assertTrue(badge(whatsappCall.key to whatsappCall, "app:maps" to null))
+        assertTrue(badge(signal.key to signal, maps.key to maps))
+        assertTrue(badge(contactsShortcut.key to contactsShortcut))
+        assertTrue(badge("contact:other" to null))
+        assertTrue(badge("custom:home" to null))
     }
 }

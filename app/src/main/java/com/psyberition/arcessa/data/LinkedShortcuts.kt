@@ -114,4 +114,23 @@ object LinkedShortcuts {
     /** The TalkBack label of the unlink control of a linked shortcut. */
     fun unlinkDescription(s: LinkedShortcut, personName: String): String =
         "Unlink ${s.label} on ${s.appLabel} from $personName"
+
+    /**
+     * Whether a contact card should show the link badge (#194). Phone (call) and messaging
+     * shortcuts are the links contacts normally have, so they do not count. Any other linked
+     * item does: an app, another contact, a custom link, a Contacts-app shortcut, or a shortcut
+     * that is neither a call nor a message. A shortcut key that cannot be resolved is skipped,
+     * because it cannot be classified and is not shown on the card.
+     */
+    fun showsLinkBadge(
+        linked: List<String>,
+        shortcutOf: (String) -> LinkedShortcut?,
+    ): Boolean = linked.any { key ->
+        val shortcut = shortcutOf(key)
+        when {
+            shortcut != null -> actionOf(shortcut) == null
+            ItemKeys.isShortcut(key) -> false
+            else -> true
+        }
+    }
 }

@@ -324,7 +324,7 @@ internal fun ItemIcon(
             .offset(x = if (badgeAtStart) (-4).dp else 4.dp, y = 4.dp)
         when (item) {
             is ShortcutItem -> AppBadge(item.shortcut, actions, iconEpoch, corner)
-            is ContactItem -> if (item.linkedCount > 0) LinkBadge(corner)
+            is ContactItem -> if (item.showLinkBadge) LinkBadge(corner)
             is AppItem, is DeviceSettingItem, is CustomLinkItem, is FolderItem -> Unit
         }
         if (checked) {
