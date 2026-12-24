@@ -856,6 +856,38 @@ internal fun switchShape(corners: CardCorners?, outerRight: Boolean, height: Dp)
     }
 }
 
-/** Whether Settings should animate the category pager from [currentPage] to [target] (#180). */
-internal fun settingsPagerAnimates(target: Int, currentPage: Int): Boolean = target >= 0 && target != currentPage
+/** No category tap is waiting for the Settings pager to settle. */
+internal const val SettingsNoRequestedPage = -1
+
+/** Page index of [category] in the Settings pager, or -1. */
+internal fun settingsCategoryPage(category: SettingsCategory): Int =
+    SettingsCategory.entries.indexOf(category)
+
+/** The category a tap opens: always the icon that was tapped (#195). */
+internal fun settingsCategoryOpenedByTap(tapped: SettingsCategory): SettingsCategory = tapped
+
+/**
+ * Whether Settings should move the category pager to [target] (#180, #195).
+ * Uses the settled page as well as [currentPage], so a tap is not skipped after a pre-jump
+ * leaves [currentPage] on a neighbouring category.
+ */
+internal fun settingsPagerAnimates(target: Int, currentPage: Int, settledPage: Int = currentPage): Boolean =
+    target >= 0 && (target != currentPage || target != settledPage)
+
+/**
+ * The category to browse after the pager settles on [settledPage].
+ * While a tap is waiting, a settle on any other page keeps the tapped category (#195).
+ */
+internal fun settingsCategoryAfterSettle(
+    settledPage: Int,
+    requestedPage: Int,
+    categories: List<SettingsCategory> = SettingsCategory.entries,
+): SettingsCategory {
+    val page = if (requestedPage >= 0 && settledPage != requestedPage) requestedPage else settledPage
+    return categories[page.coerceIn(0, categories.lastIndex)]
+}
+
+/** True while a tap is waiting and the pager has not settled on that category's page. */
+internal fun settingsTapStillPending(settledPage: Int, requestedPage: Int): Boolean =
+    requestedPage >= 0 && settledPage != requestedPage
 
