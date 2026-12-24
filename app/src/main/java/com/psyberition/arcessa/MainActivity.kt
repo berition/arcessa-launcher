@@ -108,9 +108,8 @@ import com.psyberition.arcessa.ui.LocalSurfaceChoices
 import com.psyberition.arcessa.ui.CategoryDockBar
 import com.psyberition.arcessa.ui.CategoryDockDots
 import com.psyberition.arcessa.ui.CategoryDockDotsState
-import com.psyberition.arcessa.ui.CategoryDockGap
 import com.psyberition.arcessa.ui.rememberCategoryDockPager
-import com.psyberition.arcessa.ui.categoryDockHeight
+import com.psyberition.arcessa.ui.dockRowHeight
 import com.psyberition.arcessa.ui.FeedbackWindow
 import com.psyberition.arcessa.ui.GridSizeWindow
 import com.psyberition.arcessa.ui.DynamicDockToggle
@@ -1626,8 +1625,8 @@ private fun SettingsScreen(
                 searchDescription = "Open top setting",
             )
         },
-        dockHeight = categoryDockHeight(categoryDockIconSize),
-        dockGap = CategoryDockGap,
+        // One dock row, the height the category dock draws, so content clears it exactly as on Home (#185).
+        dockHeight = dockRowHeight(categoryDockIconSize, false),
         // The category dock's page dots, centred in the gap under it and on the thumb's side (#149).
         pageIndicator = { CategoryDockDots(categoryDots) },
         dock = {
