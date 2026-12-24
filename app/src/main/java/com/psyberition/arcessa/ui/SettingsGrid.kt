@@ -891,3 +891,10 @@ internal fun settingsCategoryAfterSettle(
 internal fun settingsTapStillPending(settledPage: Int, requestedPage: Int): Boolean =
     requestedPage >= 0 && settledPage != requestedPage
 
+/**
+ * A swipe takes over from a pending tap: drop the request so later settles follow the pager (#195).
+ * The cancelled tap animation does not snap, so leaving the request set would keep forcing the
+ * tapped category after the swipe.
+ */
+internal fun settingsRequestedPageAfterSwipe(): Int = SettingsNoRequestedPage
+

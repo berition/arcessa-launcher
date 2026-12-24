@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -157,6 +158,7 @@ import com.psyberition.arcessa.ui.settingsCategoryAfterSettle
 import com.psyberition.arcessa.ui.settingsCategoryOpenedByTap
 import com.psyberition.arcessa.ui.settingsCategoryPage
 import com.psyberition.arcessa.ui.settingsPagerAnimates
+import com.psyberition.arcessa.ui.settingsRequestedPageAfterSwipe
 import com.psyberition.arcessa.ui.settingsTapStillPending
 import com.psyberition.arcessa.ui.DockFullSnackbar
 import com.psyberition.arcessa.data.GridEnv
@@ -1673,14 +1675,25 @@ private fun SettingsScreen(
                     if (!settingsTapStillPending(page, requestedPage)) requestedPage = SettingsNoRequestedPage
                 }
             }
+            LaunchedEffect(pager) {
+                pager.interactionSource.interactions.collect { interaction ->
+                    // A swipe cancels the tap animation, so the pending tap must not keep forcing its category.
+                    if (interaction is DragInteraction.Start && requestedPage >= 0) {
+                        requestedPage = settingsRequestedPageAfterSwipe()
+                    }
+                }
+            }
             LaunchedEffect(browse, requestedPage) {
-                val target = if (requestedPage >= 0) requestedPage else categories.indexOf(browse)
+                // Only a pending tap drives the pager. A swipe clears that request, so this must not
+                // animate back to the tapped category while the user is dragging.
+                if (requestedPage < 0) return@LaunchedEffect
+                val target = requestedPage
                 // Always animate: skipping while a scroll is in progress left the next tap to jump (#180).
                 if (settingsPagerAnimates(target, pager.currentPage, pager.settledPage)) {
                     pager.animateScrollToPage(target)
                     // Distant pages pre-jump; if that lands short of the tap, snap to the tapped category (#195).
                     if (pager.settledPage != target) pager.scrollToPage(target)
-                } else if (requestedPage >= 0) {
+                } else {
                     requestedPage = SettingsNoRequestedPage
                 }
             }

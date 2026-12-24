@@ -16,6 +16,7 @@ import com.psyberition.arcessa.ui.settingsCategoryOpenedByTap
 import com.psyberition.arcessa.ui.settingsCategoryPage
 import com.psyberition.arcessa.ui.settingsOf
 import com.psyberition.arcessa.ui.settingsPagerAnimates
+import com.psyberition.arcessa.ui.settingsRequestedPageAfterSwipe
 import com.psyberition.arcessa.ui.settingsTapStillPending
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -163,6 +164,20 @@ class SettingsRedesignTest {
         assertEquals(SettingsCategory.Cards, settingsCategoryAfterSettle(settledPage = 1, requestedPage = -1))
         assertEquals(SettingsCategory.Search, settingsCategoryAfterSettle(settledPage = 5, requestedPage = -1))
         assertFalse(settingsTapStillPending(settledPage = 1, requestedPage = -1))
+    }
+
+    @Test
+    fun swipingDuringATapLetsLaterSwipesFollowTheSettledCategory() {
+        val dockPage = settingsCategoryPage(SettingsCategory.Dock)
+        // Tap Dock, then a swipe cancels the animation before it settles on Dock.
+        assertEquals(SettingsCategory.Dock, settingsCategoryAfterSettle(settledPage = 2, requestedPage = dockPage))
+        val afterSwipe = settingsRequestedPageAfterSwipe()
+        assertEquals(-1, afterSwipe)
+        // With the pending tap cleared, the swipe settle and later swipes follow the pager.
+        assertEquals(SettingsCategory.Home, settingsCategoryAfterSettle(settledPage = 2, requestedPage = afterSwipe))
+        assertEquals(SettingsCategory.Cards, settingsCategoryAfterSettle(settledPage = 1, requestedPage = afterSwipe))
+        assertEquals(SettingsCategory.Search, settingsCategoryAfterSettle(settledPage = 5, requestedPage = afterSwipe))
+        assertFalse(settingsTapStillPending(settledPage = 2, requestedPage = afterSwipe))
     }
 
     @Test
