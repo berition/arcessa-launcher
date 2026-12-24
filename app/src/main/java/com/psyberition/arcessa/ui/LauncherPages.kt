@@ -68,6 +68,7 @@ import com.psyberition.arcessa.data.HiddenLockMode
 import com.psyberition.arcessa.data.LockStep
 import com.psyberition.arcessa.data.History
 import com.psyberition.arcessa.data.DockGrid
+import com.psyberition.arcessa.data.DockPages
 import com.psyberition.arcessa.data.DockRows
 import com.psyberition.arcessa.data.DockSlots
 import com.psyberition.arcessa.data.DockToHome
@@ -128,11 +129,9 @@ fun HistoryScreen(
     val listColumns = ScreenSpecs.listColumns(listSurface, listSpec, autoSingleColumn, smallestWidth)
     val homeSpec = grid[GridSurface.Home]
     val dockSpec = grid[GridSurface.Dock]
-    // Dynamic (#74): the fixed grid is ignored and the cards share the width (see DockGrid.dynamic).
+    // Dynamic (#74, #193): cards size themselves within the selected dock grid, which is the page maximum.
     val dockDynamic by viewModel.dockDynamic.collectAsState()
-    // Dock > Dock pages (#182), separate from Dynamic. With both on, each page holds dockRows rows of Dynamic cards.
-    val dockPagesOn by viewModel.dockPages.collectAsState()
-    val dockSlots = if (dockDynamic) null else GridSize.clamp(dockSpec.columns, smallestWidth)
+    val dockSlots = GridSize.clamp(dockSpec.columns, smallestWidth)
     // Column count changes how many cards fit a row; card size stays the Auto size (#190).
     val dockIconSize = iconSize * GridSize.dockIconScale(dockSlots)
 
@@ -154,9 +153,12 @@ fun HistoryScreen(
     // what doesn't fit columns x rows scrolls in the overflow row, so every favorite stays reachable.
     // Dynamic packs the favorites (no empty slots); each row is sized on its own and fills the width (5 + 2, not 4 + 3).
     val dockItems = remember(dockSlotItems, dockDynamic) { DockSlots.drawn(dockSlotItems).let { if (dockDynamic) it.filterNotNull() else it } }
-    val dockGrid = if (dockDynamic) DockGrid.dynamic(dockItems.size, capacity) else DockGrid.of(dockItems.size, dockSlots, dockPerRow, dockRows)
-    // Dynamic with pages on no longer grows past the dock's rows: the rest goes on further pages.
-    val dockUsedRows = if (dockDynamic && dockPagesOn) minOf(dockGrid.usedRows, dockRows) else dockGrid.usedRows
+    val dockPageSize = DockPages.pageSize(dockPerRow, dockRows)
+    val dockGrid = if (dockDynamic) {
+        // One page of Dynamic cards, capped at the selected grid; overflow is further pages, not extra rows.
+        DockGrid.dynamic(minOf(dockItems.size, dockPageSize), dockPerRow)
+    } else DockGrid.of(dockItems.size, dockSlots, dockPerRow, dockRows)
+    val dockUsedRows = if (dockDynamic) minOf(dockGrid.usedRows, dockRows) else dockGrid.usedRows
     // An empty dock draws nothing, so its Auto size is what it would have: the columns a row has and its rows.
     val dockDrawnColumns = if (dockItems.isEmpty()) dockPerRow else dockGrid.columns
     val dockDrawnRows = if (dockItems.isEmpty()) dockRows else dockUsedRows
@@ -465,11 +467,11 @@ fun HistoryScreen(
                     slots = dockSlots,
                     labels = dockSpec.labels,
                     rows = if (dockDynamic) dockGrid.rows else dockRows,
-                    perRow = if (dockDynamic) capacity else dockPerRow,
+                    perRow = dockPerRow,
                     dynamic = dockDynamic,
                     homeToDock = if (freeArrange) homeToDock else null,
                     favoriteCapacity = viewModel.favoriteCapacity(),
-                    pagesEnabled = dockPagesOn,
+                    pagesEnabled = dockDynamic,
                     pageRows = dockRows,
                     onPages = { count, current -> dockPages.count = count; dockPages.current = current },
                     onDragActive = { dockDragging.value = it },

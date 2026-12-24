@@ -1079,7 +1079,6 @@ private fun SettingsScreen(
     val areaSurfaces by viewModel.areaSurfaces.collectAsState()
     val drawerExcludeFavorites by viewModel.drawerExcludeFavorites.collectAsState()
     val dockDynamic by viewModel.dockDynamic.collectAsState()
-    val dockPagesOn by viewModel.dockPages.collectAsState()
     // The category dock's icons take the favorites dock's Auto icon size (#164, #190). A chosen dock
     // column count does not shrink them.
     val categoryDockBaseIcon = if (style.large) CardIconSizeLarge else CardIconSize
@@ -1090,7 +1089,7 @@ private fun SettingsScreen(
     val updatesSummary = "Version " + app.versionName + "  ·  " + Distribution.NAME
     val starredSearch = defaultSearchTarget?.label
     val searchAppsLine = searchAppsSummary + (if (starredSearch != null) "  ·  ★ " + starredSearch else "")
-    val all = remember(tagsSummary, isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, shortcutsSummary, deviceSettingsOn, forcePortrait, gridSettings, gridEnv, leftHanded, excludeFavorites, surfaces, defaultSearchLabel, searchAppsLine, callDefaultLabel, messageDefaultLabel, hiddenSummary, excludedSummary, forcePortraitUnavailable, addNewAppsToHistory, dockSort, homeMode, drawerExcludeFavorites, dockDynamic, dockPagesOn) {
+    val all = remember(tagsSummary, isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, shortcutsSummary, deviceSettingsOn, forcePortrait, gridSettings, gridEnv, leftHanded, excludeFavorites, surfaces, defaultSearchLabel, searchAppsLine, callDefaultLabel, messageDefaultLabel, hiddenSummary, excludedSummary, forcePortraitUnavailable, addNewAppsToHistory, dockSort, homeMode, drawerExcludeFavorites, dockDynamic) {
         buildSettingEntries(
             isDefaultLauncher = isDefaultLauncher, iconPackLabel = iconPackLabel, style = style, app = app,
             contactsEnabled = contactsOn, shortcutsEnabled = shortcutsOn, shortcutsAccess = shortcutsAccess, shortcutsSummary = shortcutsSummary,
@@ -1102,7 +1101,6 @@ private fun SettingsScreen(
             forcePortraitUnavailableReason = forcePortraitUnavailable, addNewAppsToHistory = addNewAppsToHistory,
             dockOrderLabel = dockSort.label, homeModeLabel = homeMode.label, gridEnv = gridEnv, surfaceBorder = surfaceBorder,
             surfaces = surfaces, drawerExcludeFavorites = drawerExcludeFavorites, dockDynamic = dockDynamic,
-            dockPages = dockPagesOn,
             importExport = true,
         )
     }
@@ -1426,7 +1424,6 @@ private fun SettingsScreen(
                 }
                 SettingId.CardsNameTags -> viewModel.setCardsNameTags(!gridSettings.cardsLabels)
                 SettingId.DrawerExcludeFavorites -> viewModel.setDrawerExcludeFavorites(!drawerExcludeFavorites)
-                SettingId.DockPages -> viewModel.setDockPages(!dockPagesOn)
                 else -> {
                     val borderArea = SettingId.surfaceBorderArea(id)
                     when {
@@ -1493,8 +1490,8 @@ private fun SettingsScreen(
                     state = state,
                     onChange = { handlers.onGrid(state.surface, it) },
                     onDismiss = closeWindow,
-                    wheelsEnabled = !(isDock && dockDynamic),
-                    onWheelsBlocked = { toast("Dynamic is on, so the dock sizes its cards to your favorites. Turn Dynamic off to pick a grid") },
+                    wheelsEnabled = true,
+                    onWheelsBlocked = {},
                     extra = if (isDock) {
                         { DynamicDockToggle(dockDynamic) { viewModel.setDockDynamic(!dockDynamic) } }
                     } else null,

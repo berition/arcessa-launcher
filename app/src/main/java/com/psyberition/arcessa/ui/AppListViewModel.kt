@@ -261,11 +261,11 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
      */
     fun favoriteCapacity(): Int = DockPages.addCapacity(
         DockRows.capacity(
-            // Dynamic ignores the fixed columns: a row holds what fits.
-            if (repository.dockDynamic.value) favoriteRowCapacity() else dockColumns(repository.gridSettings.value[GridSurface.Dock]),
+            // The selected dock grid size is the page maximum, including while Dynamic is on (#193).
+            dockColumns(repository.gridSettings.value[GridSurface.Dock]),
             dockRowsNow(),
         ),
-        repository.dockPages.value,
+        repository.dockDynamic.value,
     )
 
     /** The dock's rows as chosen in Settings > Grid size (the screen may allow fewer; see [dockRowsMax]). */
@@ -1321,8 +1321,6 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     fun setDrawerExcludeFavorites(on: Boolean) = repository.setDrawerExcludeFavorites(on)
     val dockDynamic: StateFlow<Boolean> = repository.dockDynamic
     fun setDockDynamic(on: Boolean) = repository.setDockDynamic(on)
-    val dockPages: StateFlow<Boolean> = repository.dockPages
-    fun setDockPages(on: Boolean) = repository.setDockPages(on)
     fun setNameTags(surface: GridSurface, choice: Boolean?) = repository.setNameTags(surface, choice)
     fun setCardsNameTags(on: Boolean) = repository.setCardsNameTags(on)
 

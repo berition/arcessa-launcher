@@ -54,22 +54,36 @@ class DockPagesTest {
         assertNull(DockPages.edgeTarget(1, 0, 3, leftHanded = true))
     }
 
-    @Test fun dockPagesToggleDecidesPagesWhateverDynamicIs() {
-        // Dock pages on: an overflowing dock is paged, Dynamic or not.
-        assertTrue(DockPages.paged(pagesEnabled = true, slotCount = 12, pageSize = 5))
-        // Dock pages off: it isn't, so a Dynamic dock grows rows and any other scrolls its top row.
-        assertFalse(DockPages.paged(pagesEnabled = false, slotCount = 12, pageSize = 5))
-        // A dock that fits stays one page either way.
-        assertFalse(DockPages.paged(pagesEnabled = true, slotCount = 5, pageSize = 5))
+    @Test fun holdingTheFarEdgeCanOpenATemporaryPage() {
+        // A one-page dock: the edge away from the thumb opens page 1 when a temporary page is allowed (#192).
+        assertNull(DockPages.edgeTarget(0, -1, 1, leftHanded = false))
+        assertEquals(1, DockPages.edgeTarget(0, -1, 1, leftHanded = false, allowTempPage = true))
+        assertNull(DockPages.edgeTarget(0, 1, 1, leftHanded = false, allowTempPage = true))
+        assertEquals(1, DockPages.edgeTarget(0, 1, 1, leftHanded = true, allowTempPage = true))
+        // Past the last existing page of a paged dock too.
+        assertEquals(3, DockPages.edgeTarget(2, -1, 3, leftHanded = false, allowTempPage = true))
+        // Not past the page cap.
+        assertNull(DockPages.edgeTarget(9, -1, 10, leftHanded = false, allowTempPage = true))
+        assertEquals(10, DockPages.slotCountWithTempPage(5, 5))
+        assertEquals(15, DockPages.slotCountWithTempPage(7, 5))
     }
 
-    @Test fun dockPagesRaiseTheAddLimitPastOnePage() {
-        // One page of 5: without pages, adding stops at 5. With pages, another page can take more.
-        assertEquals(5, DockPages.addCapacity(pageSize = 5, pagesEnabled = false))
-        assertEquals(5 * DockPages.MAX_PAGES, DockPages.addCapacity(pageSize = 5, pagesEnabled = true))
+    @Test fun dynamicDecidesPagesFromTheSelectedGridMaximum() {
+        // Dynamic on: an overflowing dock is paged at the selected grid size.
+        assertTrue(DockPages.paged(dynamic = true, slotCount = 12, pageSize = 5))
+        // Dynamic off: overflow stays the scrolling top row, not pages.
+        assertFalse(DockPages.paged(dynamic = false, slotCount = 12, pageSize = 5))
+        // A dock that fits stays one page either way.
+        assertFalse(DockPages.paged(dynamic = true, slotCount = 5, pageSize = 5))
+    }
+
+    @Test fun dynamicRaisesTheAddLimitPastOnePage() {
+        // One page of 5: Dynamic off, adding stops at 5. Dynamic on, another page can take more.
+        assertEquals(5, DockPages.addCapacity(pageSize = 5, dynamic = false))
+        assertEquals(5 * DockPages.MAX_PAGES, DockPages.addCapacity(pageSize = 5, dynamic = true))
         val onePageFull = (1..5).map { "app:a$it" }
-        assertFalse(DockSlots.hasRoom(onePageFull, LinkState(), DockPages.addCapacity(5, pagesEnabled = false)))
-        assertTrue(DockSlots.hasRoom(onePageFull, LinkState(), DockPages.addCapacity(5, pagesEnabled = true)))
+        assertFalse(DockSlots.hasRoom(onePageFull, LinkState(), DockPages.addCapacity(5, dynamic = false)))
+        assertTrue(DockSlots.hasRoom(onePageFull, LinkState(), DockPages.addCapacity(5, dynamic = true)))
         assertEquals(onePageFull + "app:new", Favorites.add(onePageFull, "app:new", LinkState()))
     }
 }

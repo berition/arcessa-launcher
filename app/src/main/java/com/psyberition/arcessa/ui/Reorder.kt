@@ -338,6 +338,26 @@ class ReorderState<K : Any> internal constructor(
         for (stale in slotCoords.keys.filter { it >= shownKeys.size }) slotCoords.remove(stale)
     }
 
+    /**
+     * Adds [extra] slots at the end of the live drag order, so a temporary dock page can take a drop (#192).
+     * Does nothing when those keys are already there.
+     */
+    fun appendSlots(extra: List<K>) {
+        if (extra.isEmpty()) return
+        if (original.takeLast(extra.size) == extra) return
+        original = original + extra
+        order = (order ?: original.dropLast(extra.size)) + extra
+    }
+
+    /**
+     * Drops the last [count] slots of the live drag order, when a temporary dock page is left without a drop (#192).
+     */
+    fun dropTrailingSlots(count: Int) {
+        if (count <= 0) return
+        if (original.size >= count) original = original.dropLast(count)
+        order = order?.let { if (it.size >= count) it.dropLast(count) else it }
+    }
+
     /** The keys in the order to draw them: the live preview while dragging, otherwise the caller's own list. */
     val shownKeys: List<K> get() = order ?: pending ?: upstream
 

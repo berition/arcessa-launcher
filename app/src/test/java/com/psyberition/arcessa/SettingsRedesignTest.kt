@@ -38,7 +38,7 @@ class SettingsRedesignTest {
             listOf("History grid", "History tags", "Add new apps", "Excluded", "Reset"),
             titles(SettingsCategory.History),
         )
-        assertEquals(listOf("Surface style", "Border", "Grid size", "Name tags", "Order", "Dock pages"), titles(SettingsCategory.Dock))
+        assertEquals(listOf("Surface style", "Border", "Grid size", "Name tags", "Order"), titles(SettingsCategory.Dock))
         assertEquals(
             listOf("Surface style", "Border", "Grid size", "Exclude favorites", "Name tags", "Search apps", "App shortcuts", "Contact info", "Device settings"),
             titles(SettingsCategory.Search),
