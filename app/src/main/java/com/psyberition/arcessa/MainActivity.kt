@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -152,7 +153,13 @@ import com.psyberition.arcessa.ui.withBorder
 import com.psyberition.arcessa.ui.SurfaceStyleDialog
 import com.psyberition.arcessa.ui.DockOrderDialog
 import com.psyberition.arcessa.ui.HomeModeDialog
+import com.psyberition.arcessa.ui.SettingsNoRequestedPage
+import com.psyberition.arcessa.ui.settingsCategoryAfterSettle
+import com.psyberition.arcessa.ui.settingsCategoryOpenedByTap
+import com.psyberition.arcessa.ui.settingsCategoryPage
 import com.psyberition.arcessa.ui.settingsPagerAnimates
+import com.psyberition.arcessa.ui.settingsRequestedPageAfterSwipe
+import com.psyberition.arcessa.ui.settingsTapStillPending
 import com.psyberition.arcessa.ui.DockFullSnackbar
 import com.psyberition.arcessa.data.GridEnv
 import com.psyberition.arcessa.data.GridSize
@@ -1107,6 +1114,8 @@ private fun SettingsScreen(
     // Browsing shows one category; searching searches every category, filtered by the categories tapped.
     var browseId by rememberSaveable { mutableStateOf(SettingsCategory.General.id) }
     val browse = SettingsCategory.byId(browseId) ?: SettingsCategory.General
+    // The page a category tap asked for, until the pager settles there (#195).
+    var requestedPage by rememberSaveable { mutableIntStateOf(SettingsNoRequestedPage) }
     var filterIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     val filters = remember(filterIds) { filterIds.mapNotNull { SettingsCategory.byId(it) }.toSet() }
     val searching = query.isNotBlank()
@@ -1130,10 +1139,16 @@ private fun SettingsScreen(
     val settingsFocus by viewModel.settingsFocus.collectAsState()
     LaunchedEffect(settingsFocus, visible) {
         val target = settingsFocus ?: return@LaunchedEffect
-        all.firstOrNull { it.id == target }?.let { if (query.isBlank() && it.category != browse) browseId = it.category.id }
+        val focused = all.firstOrNull { it.id == target }
+        focused?.let {
+            if (query.isBlank() && it.category != browse) {
+                browseId = it.category.id
+                requestedPage = settingsCategoryPage(it.category)
+            }
+        }
         val index = visible.indexOfFirst { it.id == target }
         if (index >= 0) {
-            if (query.isBlank()) categoryListStates[browse.id]?.scrollToItem(index) else gridState.scrollToItem(index)
+            if (query.isBlank()) categoryListStates[focused?.category?.id ?: browse.id]?.scrollToItem(index) else gridState.scrollToItem(index)
         }
         if (index >= 0 || query.isNotBlank()) viewModel.consumeSettingsFocus()
     }
@@ -1628,7 +1643,9 @@ private fun SettingsScreen(
                     if (searching) {
                         filterIds = CategoryDock.toggle(filters, tapped).map { it.id }
                     } else {
-                        browseId = tapped.id
+                        val opened = settingsCategoryOpenedByTap(tapped)
+                        browseId = opened.id
+                        requestedPage = settingsCategoryPage(opened)
                     }
                 },
             ) }
@@ -1652,12 +1669,33 @@ private fun SettingsScreen(
             val categories = SettingsCategory.entries
             val pager = rememberPagerState(initialPage = categories.indexOf(browse).coerceAtLeast(0), pageCount = { categories.size })
             LaunchedEffect(pager) {
-                snapshotFlow { pager.settledPage }.collect { page -> browseId = categories[page.coerceIn(0, categories.lastIndex)].id }
+                snapshotFlow { pager.settledPage }.collect { page ->
+                    // A tap stays in charge until its page settles, so a pre-jump cannot open another category (#195).
+                    browseId = settingsCategoryAfterSettle(page, requestedPage, categories).id
+                    if (!settingsTapStillPending(page, requestedPage)) requestedPage = SettingsNoRequestedPage
+                }
             }
-            LaunchedEffect(browse) {
-                val target = categories.indexOf(browse)
+            LaunchedEffect(pager) {
+                pager.interactionSource.interactions.collect { interaction ->
+                    // A swipe cancels the tap animation, so the pending tap must not keep forcing its category.
+                    if (interaction is DragInteraction.Start && requestedPage >= 0) {
+                        requestedPage = settingsRequestedPageAfterSwipe()
+                    }
+                }
+            }
+            LaunchedEffect(browse, requestedPage) {
+                // Only a pending tap drives the pager. A swipe clears that request, so this must not
+                // animate back to the tapped category while the user is dragging.
+                if (requestedPage < 0) return@LaunchedEffect
+                val target = requestedPage
                 // Always animate: skipping while a scroll is in progress left the next tap to jump (#180).
-                if (settingsPagerAnimates(target, pager.currentPage)) pager.animateScrollToPage(target)
+                if (settingsPagerAnimates(target, pager.currentPage, pager.settledPage)) {
+                    pager.animateScrollToPage(target)
+                    // Distant pages pre-jump; if that lands short of the tap, snap to the tapped category (#195).
+                    if (pager.settledPage != target) pager.scrollToPage(target)
+                } else {
+                    requestedPage = SettingsNoRequestedPage
+                }
             }
             HorizontalPager(
                 state = pager,

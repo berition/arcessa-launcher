@@ -1,5 +1,7 @@
 package com.psyberition.arcessa
 
+import com.psyberition.arcessa.data.CategoryDock
+import com.psyberition.arcessa.data.HandOrder
 import com.psyberition.arcessa.data.CardBackground
 import com.psyberition.arcessa.data.GridSettings
 import com.psyberition.arcessa.data.GridSurface
@@ -11,8 +13,13 @@ import com.psyberition.arcessa.ui.SettingId
 import com.psyberition.arcessa.ui.SettingKind
 import com.psyberition.arcessa.ui.buildSettingEntries
 import com.psyberition.arcessa.ui.filterSettings
+import com.psyberition.arcessa.ui.settingsCategoryAfterSettle
+import com.psyberition.arcessa.ui.settingsCategoryOpenedByTap
+import com.psyberition.arcessa.ui.settingsCategoryPage
 import com.psyberition.arcessa.ui.settingsOf
 import com.psyberition.arcessa.ui.settingsPagerAnimates
+import com.psyberition.arcessa.ui.settingsRequestedPageAfterSwipe
+import com.psyberition.arcessa.ui.settingsTapStillPending
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -128,6 +135,77 @@ class SettingsRedesignTest {
         assertTrue(settingsPagerAnimates(target = 2, currentPage = 0))
         assertFalse(settingsPagerAnimates(target = 1, currentPage = 1))
         assertFalse(settingsPagerAnimates(target = -1, currentPage = 0))
+        // A pre-jump can leave currentPage on the target while the pager has not settled there.
+        assertTrue(settingsPagerAnimates(target = 4, currentPage = 4, settledPage = 0))
+    }
+
+    @Test
+    fun tappingACategoryIconOpensThatCategory() {
+        for (category in SettingsCategory.entries) {
+            assertEquals(category, settingsCategoryOpenedByTap(category))
+            assertEquals(category, settingsCategoryAfterSettle(settingsCategoryPage(category), settingsCategoryPage(category)))
+        }
+    }
+
+    @Test
+    fun everyDisplayedCategoryButtonMapsToItsOwnPagerPage() {
+        // Each dock button calls back with the category it draws, on every page split and both handedness
+        // modes, and that category's pager page is its own index in category order (#195).
+        val seen = mutableListOf<SettingsCategory>()
+        for (perPage in 1..SettingsCategory.entries.size) {
+            for (leftHanded in listOf(false, true)) {
+                val displayed = CategoryDock.pages(perPage).flatMap { HandOrder.arrange(it, leftHanded) }
+                assertEquals(SettingsCategory.entries.toSet(), displayed.toSet())
+                assertEquals(SettingsCategory.entries.size, displayed.size)
+                for (category in displayed) {
+                    val opened = settingsCategoryOpenedByTap(category)
+                    val page = settingsCategoryPage(opened)
+                    assertEquals(category, SettingsCategory.entries[page])
+                    assertEquals(category, settingsCategoryAfterSettle(settledPage = page, requestedPage = page))
+                    // A pre-jump landing on any other page keeps the tapped category.
+                    for (other in SettingsCategory.entries.indices) {
+                        if (other != page) assertEquals(category, settingsCategoryAfterSettle(settledPage = other, requestedPage = page))
+                    }
+                }
+                if (perPage == 5 && !leftHanded) seen += displayed
+            }
+        }
+        assertEquals(SettingsCategory.entries.size, seen.size)
+    }
+
+    @Test
+    fun tappingTheDockIconOpensDockSettings() {
+        val dockPage = settingsCategoryPage(SettingsCategory.Dock)
+        assertEquals(4, dockPage)
+        assertEquals(SettingsCategory.Dock, settingsCategoryOpenedByTap(SettingsCategory.Dock))
+        assertEquals(SettingsCategory.Dock, settingsCategoryAfterSettle(dockPage, dockPage))
+        // From General, Dock is far enough that the pager pre-jumps; that landing must not open Home or History.
+        assertEquals(SettingsCategory.Dock, settingsCategoryAfterSettle(settledPage = 2, requestedPage = dockPage))
+        assertEquals(SettingsCategory.Dock, settingsCategoryAfterSettle(settledPage = 3, requestedPage = dockPage))
+        assertTrue(settingsTapStillPending(settledPage = 2, requestedPage = dockPage))
+        assertFalse(settingsTapStillPending(settledPage = dockPage, requestedPage = dockPage))
+        assertTrue(settingsPagerAnimates(target = dockPage, currentPage = 0))
+    }
+
+    @Test
+    fun swipingWithoutATapFollowsTheSettledCategory() {
+        assertEquals(SettingsCategory.Cards, settingsCategoryAfterSettle(settledPage = 1, requestedPage = -1))
+        assertEquals(SettingsCategory.Search, settingsCategoryAfterSettle(settledPage = 5, requestedPage = -1))
+        assertFalse(settingsTapStillPending(settledPage = 1, requestedPage = -1))
+    }
+
+    @Test
+    fun swipingDuringATapLetsLaterSwipesFollowTheSettledCategory() {
+        val dockPage = settingsCategoryPage(SettingsCategory.Dock)
+        // Tap Dock, then a swipe cancels the animation before it settles on Dock.
+        assertEquals(SettingsCategory.Dock, settingsCategoryAfterSettle(settledPage = 2, requestedPage = dockPage))
+        val afterSwipe = settingsRequestedPageAfterSwipe()
+        assertEquals(-1, afterSwipe)
+        // With the pending tap cleared, the swipe settle and later swipes follow the pager.
+        assertEquals(SettingsCategory.Home, settingsCategoryAfterSettle(settledPage = 2, requestedPage = afterSwipe))
+        assertEquals(SettingsCategory.Cards, settingsCategoryAfterSettle(settledPage = 1, requestedPage = afterSwipe))
+        assertEquals(SettingsCategory.Search, settingsCategoryAfterSettle(settledPage = 5, requestedPage = afterSwipe))
+        assertFalse(settingsTapStillPending(settledPage = 2, requestedPage = afterSwipe))
     }
 
     @Test
