@@ -1579,6 +1579,7 @@ private fun SettingsScreen(
 
     ListPageFrame(
         searchBarHeight = barHeight,
+        scrollState = gridState,
         bottomBar = {
             BottomBar(
                 query = query,
