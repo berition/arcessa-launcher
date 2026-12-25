@@ -117,6 +117,9 @@ class ResultActions(
  * right-aligned and the icon on the outer (right) edge. Titles take up to [CardTitleMaxLines] lines
  * (then an ellipsis) in a card of fixed height, with the icon vertically centred.
  */
+private val NoSingleCell: (HomeItem) -> Boolean = { false }
+private val SearchFolderSingleCell: (HomeItem) -> Boolean = { it is FolderItem }
+
 @Composable
 fun ResultList(
     items: List<HomeItem>,
@@ -137,6 +140,11 @@ fun ResultList(
     selectedKeys: Set<String> = emptySet(),
     /** Play the arrival animation for the cards visible as the page opens (the app drawer). */
     arriveOnOpen: Boolean = false,
+    /**
+     * Search results (#178): a folder left alone in its two-column row (the last result, when the count is odd)
+     * stays one cell wide in the thumb's column, instead of stretching across both cells like a lone app.
+     */
+    lockFoldersToOneCell: Boolean = false,
 ) {
     val icon = gridIconSize(iconSize, columns)
     val tile = GridSize.isTile(columns)
@@ -149,6 +157,7 @@ fun ResultList(
         contentPadding = contentPadding,
         state = state,
         columns = columns,
+        singleCell = if (lockFoldersToOneCell) SearchFolderSingleCell else NoSingleCell,
         userScrollEnabled = userScrollEnabled,
         animateRows = true,
         arriveOnOpen = arriveOnOpen,
