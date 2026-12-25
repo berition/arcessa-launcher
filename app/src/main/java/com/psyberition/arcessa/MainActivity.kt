@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -118,6 +119,8 @@ import com.psyberition.arcessa.ui.SurfaceStyleWindow
 import com.psyberition.arcessa.ui.UpdatesWindow
 import com.psyberition.arcessa.ui.WallpaperWindow
 import com.psyberition.arcessa.ui.settingsOf
+import com.psyberition.arcessa.ui.settingsPagerFollowsBrowse
+import com.psyberition.arcessa.ui.settingsPagerPageCategory
 import com.psyberition.arcessa.data.AreaStyle
 import com.psyberition.arcessa.data.CategoryDock
 import com.psyberition.arcessa.data.Feedback
@@ -1117,13 +1120,18 @@ private fun SettingsScreen(
     // The search-options dialog is its own window and handles Back itself.
     BackHandler(onBack = onBack)
     LaunchedEffect(query) { gridState.scrollToItem(0) }
+    // Each browsed category keeps its own list state, so a swipe never swaps a page's list state (#180).
+    val categoryListStates = SettingsCategory.entries.associate { it.id to rememberSaveable(it.id, saver = LazyListState.Saver) { LazyListState() } }
     // Opened from a prompt (the dock is full): scroll to the row it names, then forget it.
     val settingsFocus by viewModel.settingsFocus.collectAsState()
     LaunchedEffect(settingsFocus, visible) {
         val target = settingsFocus ?: return@LaunchedEffect
         all.firstOrNull { it.id == target }?.let { if (query.isBlank() && it.category != browse) browseId = it.category.id }
         val index = visible.indexOfFirst { it.id == target }
-        if (index >= 0) gridState.scrollToItem(index)
+        if (index >= 0) {
+            val list = if (query.isBlank()) categoryListStates[browse.id] ?: gridState else gridState
+            list.scrollToItem(index)
+        }
         if (index >= 0 || query.isNotBlank()) viewModel.consumeSettingsFocus()
     }
 
@@ -1643,13 +1651,13 @@ private fun SettingsScreen(
             }
             LaunchedEffect(browse) {
                 val target = categories.indexOf(browse)
-                if (target >= 0 && target != pager.currentPage && !pager.isScrollInProgress) pager.animateScrollToPage(target)
+                if (settingsPagerFollowsBrowse(target, pager.currentPage, pager.isScrollInProgress)) pager.animateScrollToPage(target)
             }
             HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), reverseLayout = HandOrder.mirrored(leftHanded), key = { categories[it].id }) { page ->
                 SettingsList(
-                    entries = remember(all, categories[page]) { settingsOf(all, categories[page]) },
+                    entries = remember(all, page) { settingsOf(all, settingsPagerPageCategory(page, categories)) },
                     handlers = handlers,
-                    state = if (page == pager.currentPage) gridState else rememberLazyListState(),
+                    state = categoryListStates.getValue(settingsPagerPageCategory(page, categories).id),
                     modifier = frost,
                     contentPadding = padding,
                     columns = settingsColumns,
