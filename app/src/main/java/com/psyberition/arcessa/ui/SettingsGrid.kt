@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -56,6 +57,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -314,8 +317,12 @@ fun buildSettingEntries(
 
     fun header(category: SettingsCategory) = SettingEntry("header_" + category.id, category.label, SettingKind.Header, category = category)
 
-    /** A category's rows, item 1 first (nearest the thumb: the list fills from the bottom up), then its header on top. */
-    fun category(category: SettingsCategory, rows: List<SettingEntry>): List<SettingEntry> = rows + header(category)
+    /**
+     * A category's rows: its header first, then item 1 onward. The list fills from the bottom up
+     * (reverseLayout), so the header is drawn at the bottom, between the category dock and the rows,
+     * and item 1 sits just above it (#179).
+     */
+    fun category(category: SettingsCategory, rows: List<SettingEntry>): List<SettingEntry> = listOf(header(category)) + rows
 
     val general = category(SettingsCategory.General, surfaceRows(SettingsCategory.General, null) + listOf(
         SettingEntry(
@@ -554,7 +561,7 @@ fun buildSettingEntries(
     return general + cards + home + history + dock + search + organization + drawer + defaults + system
 }
 
-/** The rows of one category, for browsing (no search): its rows, item 1 first, then its header. */
+/** The rows of one category, for browsing (no search): its header first (drawn at the bottom, #179), then its rows, item 1 first. */
 fun settingsOf(all: List<SettingEntry>, category: SettingsCategory): List<SettingEntry> = all.filter { it.category == category }
 
 /** Keeps the settings matching every word of [query] in title, subtitle, description or keywords. No headers when searching. */
@@ -590,6 +597,8 @@ fun SettingsList(
     columns: Int = 1,
     /** Search results: each row shows its category, faint, next to its info button. */
     showCategories: Boolean = false,
+    /** Browsing (#179): tapping the category label opens the quick category switcher. Null leaves the label plain. */
+    onCategoryLabel: (() -> Unit)? = null,
 ) {
     var infoId by remember { mutableStateOf<String?>(null) }
     SharedGrid(
@@ -603,7 +612,7 @@ fun SettingsList(
         alwaysOverscroll = true,
     ) { entry, iconOnRight, corners ->
         when {
-            entry.kind == SettingKind.Header -> SectionHeader(entry.title)
+            entry.kind == SettingKind.Header -> SectionHeader(entry.title, onCategoryLabel)
             else -> SettingCard(entry, iconOnRight, corners, showCategory = showCategories, onInfo = { infoId = entry.id }, onClick = { handlers.onClick(entry.id) }, handlers = handlers)
         }
     }
@@ -612,13 +621,20 @@ fun SettingsList(
 }
 
 @Composable
-private fun SectionHeader(title: String) {
+private fun SectionHeader(title: String, onClick: (() -> Unit)? = null) {
     Text(
         text = title,
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (onClick == null) Modifier else Modifier
+                    .clip(RoundedCornerShape(CardCornerRadius))
+                    .clickable(onClickLabel = "Switch category", role = Role.Button, onClick = onClick)
+                    .semantics { contentDescription = title + ", category. Switch category" },
+            )
             .padding(horizontal = CardInnerHorizontalPadding)
-            .padding(top = 10.dp, bottom = 2.dp),
+            // Drawn at the bottom now (#179): a little room under it, toward the category dock.
+            .padding(top = 2.dp, bottom = 10.dp),
         textAlign = LocalHandedness.current.textAlign,
         color = CardTextColor,
         fontSize = 20.sp,

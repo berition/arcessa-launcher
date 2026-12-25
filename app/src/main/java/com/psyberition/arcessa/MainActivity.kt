@@ -105,6 +105,7 @@ import com.psyberition.arcessa.ui.AboutWindow
 import com.psyberition.arcessa.ui.ProvideAreaSurface
 import com.psyberition.arcessa.ui.LocalSurfaceChoices
 import com.psyberition.arcessa.ui.CategoryDockBar
+import com.psyberition.arcessa.ui.CategorySwitcherWindow
 import com.psyberition.arcessa.ui.CategoryDockDots
 import com.psyberition.arcessa.ui.CategoryDockDotsState
 import com.psyberition.arcessa.ui.CategoryDockGap
@@ -1430,6 +1431,22 @@ private fun SettingsScreen(
     )
 
     // The context windows of the rows that have several options.
+    // #179: the quick category switcher, opened by tapping the category label while browsing.
+    var categorySwitcherOpen by rememberSaveable { mutableStateOf(false) }
+    // Search results have no category label, so a search closes the switcher for good.
+    LaunchedEffect(searching) { if (searching) categorySwitcherOpen = false }
+    if (categorySwitcherOpen && !searching) {
+        CategorySwitcherWindow(
+            current = browse,
+            onSelect = { picked ->
+                categorySwitcherOpen = false
+                browseId = picked.id
+                // Start the picked category at its beginning, where its label sits (the bottom).
+                scope.launch { gridState.scrollToItem(0) }
+            },
+            onDismiss = { categorySwitcherOpen = false },
+        )
+    }
     val openWindow = windowId
     val closeWindow = { windowId = null }
     when {
@@ -1653,6 +1670,7 @@ private fun SettingsScreen(
                     modifier = frost,
                     contentPadding = padding,
                     columns = settingsColumns,
+                    onCategoryLabel = { categorySwitcherOpen = true },
                 )
             }
         }

@@ -49,11 +49,13 @@ class SettingsRedesignTest {
     }
 
     @Test
-    fun eachCategoryEndsWithItsHeaderOnTop() {
+    fun eachCategoryStartsWithItsHeaderAtTheBottom() {
+        // #179: the reversed list draws index 0 at the bottom, between the category dock and the rows.
         for (category in SettingsCategory.entries) {
             val rows = settingsOf(all(), category)
-            assertEquals(SettingKind.Header, rows.last().kind)
-            assertEquals(category.label, rows.last().title)
+            assertEquals(SettingKind.Header, rows.first().kind)
+            assertEquals(category.label, rows.first().title)
+            assertEquals(1, rows.count { it.kind == SettingKind.Header })
         }
     }
 

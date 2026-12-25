@@ -40,8 +40,8 @@ class SettingsOrganizationTest {
         assertEquals("Tags", tags.title)
         assertEquals(SettingKind.Choice, tags.kind)
         assertEquals(SettingsCategory.Organization, tags.category)
-        assertEquals(SettingKind.Header, org.last().kind)
-        assertEquals("Organization", org.last().title)
+        assertEquals(SettingKind.Header, org.first().kind)
+        assertEquals("Organization", org.first().title)
         assertEquals(1, all().count { it.id == SettingId.Tags })
     }
 
