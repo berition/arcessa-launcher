@@ -159,7 +159,7 @@ fun CategoryDockDots(dots: CategoryDockDotsState, modifier: Modifier = Modifier)
     if (dots.count > 1) {
         val surface = LocalSurface.current
         Row(
-            modifier.fillMaxWidth().padding(horizontal = SearchBarSideMargin),
+            modifier.fillMaxWidth().padding(horizontal = PageIndicatorSideIndent),
             horizontalArrangement = Arrangement.spacedBy(6.dp, if (pageIndicatorOnLeft(leftHanded)) Alignment.Start else Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
