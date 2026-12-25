@@ -139,6 +139,7 @@ object SettingId {
     const val DefaultSearch = "default_search"
     const val SearchApps = "search_apps"
     const val Tags = "tags"
+    const val TagSearchResults = "tag_search_results"
     const val ForcePortrait = "force_portrait"
 
     /** The grid size card of a surface, in its category. */
@@ -228,6 +229,7 @@ fun buildSettingEntries(
     importExport: Boolean = false,
     /** Dock > Grid size > Dynamic (#74). */
     dockDynamic: Boolean = false,
+    tagSearchResultsLabel: String = com.psyberition.arcessa.data.TagSearchResults.DEFAULT.label,
 ): List<SettingEntry> {
     val cardsStyle = SurfaceAreas.cardsStyle(style.cardBackground)
 
@@ -468,6 +470,13 @@ fun buildSettingEntries(
             keywords = "tags tag label group organize organise organisation organization categories edit apps find folders folder home",
             aliases = "tag tags folder folders organization organisation organize organise",
             iconRes = R.drawable.ic_label,
+        ),
+        SettingEntry(
+            SettingId.TagSearchResults, "Tag search results", SettingKind.Choice, category = SettingsCategory.Organization,
+            subtitle = tagSearchResultsLabel,
+            description = "What search shows when you type a tag. Apps lists the apps that have the tag. Folder lists the tag's folder instead, and leaves out the apps that matched only through that tag; an app whose own name matches is still listed",
+            keywords = "tag tags folder folders search results tagged apps organization",
+            iconRes = R.drawable.ic_search,
         ),
     ))
 

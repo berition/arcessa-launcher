@@ -244,6 +244,15 @@ class AppRepository(
         prefs.edit().putString(PREF_DOCK_SORT, mode.id).apply()
     }
 
+    /** "Tag search results" (#177): whether a tag search shows the tagged apps or the tag's folder. */
+    private val _tagSearchResults = MutableStateFlow(TagSearchResults.fromId(prefs.getString(PREF_TAG_SEARCH_RESULTS, null)))
+    val tagSearchResults: StateFlow<TagSearchResults> = _tagSearchResults.asStateFlow()
+
+    fun setTagSearchResults(mode: TagSearchResults) {
+        _tagSearchResults.value = mode
+        prefs.edit().putString(PREF_TAG_SEARCH_RESULTS, mode.id).apply()
+    }
+
     /** "Exclude favorites": on by default, so dock favorites are hidden from the History page. */
     private val _excludeFavorites = MutableStateFlow(loadExcludeFavorites())
     val excludeFavorites: StateFlow<Boolean> = _excludeFavorites.asStateFlow()
@@ -918,6 +927,7 @@ class AppRepository(
         const val PREF_LEFT_HANDED = "left_handed"
         const val PREF_DOCK_SORT = "dock_sort"
         const val PREF_HOME_MODE = "home_mode"
+        const val PREF_TAG_SEARCH_RESULTS = "tag_search_results"
         const val PREF_EXCLUDE_FAVORITES = "exclude_favorites"
         const val PREF_LEGACY_SHOW_FAVORITES_IN_HISTORY = "show_favorites_in_history"
         const val PREF_SURFACE_STYLE = "surface_style"

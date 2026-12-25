@@ -42,6 +42,7 @@ import com.psyberition.arcessa.data.DockGrid
 import com.psyberition.arcessa.data.DockSlots
 import com.psyberition.arcessa.data.GridResize
 import com.psyberition.arcessa.data.DockSort
+import com.psyberition.arcessa.data.TagSearchResults
 import com.psyberition.arcessa.data.FavoritesStore
 import com.psyberition.arcessa.data.Reorder
 import com.psyberition.arcessa.data.LaunchCounts
@@ -197,6 +198,10 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     /** How the dock's favorites are ordered (Settings > Dock order). */
     val dockSort: StateFlow<DockSort> = repository.dockSort
     fun setDockSort(mode: DockSort) = repository.setDockSort(mode)
+
+    /** Settings > Organization > Tag search results (#177): the tagged apps or the tag's folder. */
+    val tagSearchResults: StateFlow<TagSearchResults> = repository.tagSearchResults
+    fun setTagSearchResults(mode: TagSearchResults) = repository.setTagSearchResults(mode)
 
     /**
      * The favorites dock's items, first slot first, built off the main thread whenever something

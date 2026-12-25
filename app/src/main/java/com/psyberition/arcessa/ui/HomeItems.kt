@@ -16,6 +16,8 @@ import com.psyberition.arcessa.data.HomePages
 import com.psyberition.arcessa.data.ItemKeys
 import com.psyberition.arcessa.data.LinkState
 import com.psyberition.arcessa.data.ShortcutEntry
+import com.psyberition.arcessa.data.TagSearch
+import com.psyberition.arcessa.data.TagSearchResults
 import com.psyberition.arcessa.data.filterByLabel
 
 /** One card in the apps page: an app, a contact or an app shortcut. */
@@ -280,14 +282,17 @@ class Directory(
     /**
      * The results for [query]. A blank query shows just the visible apps. Otherwise apps, then
      * contacts, then shortcuts, then system settings pages. Hidden apps are left out, including when the query names them.
+     * Then the folders of the tags matching the query, unless Tag search results is set to Apps (#177).
      * Linked shortcuts and linked secondary contacts are hidden (they live on their primary
      * contact's card), and a contact also matches the names of what is linked to it, except a
      * hidden app's name.
      */
-    fun results(query: String): List<HomeItem> {
+    fun results(query: String, tagSearch: TagSearchResults = TagSearchResults.DEFAULT): List<HomeItem> {
         if (query.isBlank()) return visibleApps().map(::AppItem)
         val out = ArrayList<HomeItem>()
-        matchingApps(query).mapTo(out, ::AppItem)
+        // Tag search results (#177): folders only in Folder mode; then tag-only app matches give way to them.
+        val folders = if (TagSearch.showsFolders(tagSearch)) matchingFolders(query) else emptyList()
+        TagSearch.apps(matchingApps(query), query, tagSearch, folders.isNotEmpty()) { it.label }.mapTo(out, ::AppItem)
         val visibleContacts = contacts.filter { it.key !in hidden }
         filterByLabel(
             visibleContacts, query, { it.name },
@@ -299,7 +304,7 @@ class Directory(
             { it.label },
         ).mapTo(out, ::ShortcutItem)
         DeviceSettings.search(deviceSettings, query).mapTo(out, ::DeviceSettingItem)
-        matchingFolders(query).mapTo(out) { it }
+        out += folders
         return out
     }
 }

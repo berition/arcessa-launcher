@@ -77,7 +77,7 @@ import com.psyberition.arcessa.data.SettingAvailability
 import androidx.compose.ui.draw.alpha
 
 /** Which settings dialog is open. */
-enum class SettingsDialog { IconPack, DefaultCall, DefaultMessage, IconShape, SurfaceStyle, ResetHistory, FactoryReset, DefaultSearch, SearchApps, WallpaperTarget, Tags, HistoryExcluded, DockOrder, HomeMode, CardBackground }
+enum class SettingsDialog { IconPack, DefaultCall, DefaultMessage, IconShape, SurfaceStyle, ResetHistory, FactoryReset, DefaultSearch, SearchApps, WallpaperTarget, Tags, HistoryExcluded, DockOrder, HomeMode, CardBackground, TagSearchResults }
 
 internal val DialogShape = RoundedCornerShape(28.dp)
 internal val DialogOptionIconSize = 32.dp
@@ -361,6 +361,37 @@ fun DockOrderDialog(
                             DockSort.Custom -> R.drawable.ic_edit
                             DockSort.Recent -> R.drawable.ic_history
                             DockSort.MostUsed -> R.drawable.ic_star
+                        },
+                    ),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(LocalSurface.current.content),
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Settings > Organization > Tag search results (#177): the tagged apps, or the tag's folder. */
+@Composable
+fun TagSearchResultsDialog(
+    selected: com.psyberition.arcessa.data.TagSearchResults,
+    onSelect: (com.psyberition.arcessa.data.TagSearchResults) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SettingsDialogFrame(title = "Tag search results", onDismiss = onDismiss) {
+        for (mode in com.psyberition.arcessa.data.TagSearchResults.entries) {
+            DialogOptionRow(
+                label = mode.label,
+                selected = mode == selected,
+                onClick = { onSelect(mode) },
+                subtitle = mode.summary,
+            ) {
+                Image(
+                    painter = painterResource(
+                        when (mode) {
+                            com.psyberition.arcessa.data.TagSearchResults.Apps -> R.drawable.ic_apps
+                            com.psyberition.arcessa.data.TagSearchResults.Folder -> R.drawable.ic_label
                         },
                     ),
                     contentDescription = null,
