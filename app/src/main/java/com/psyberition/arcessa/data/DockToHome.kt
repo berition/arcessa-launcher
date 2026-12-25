@@ -11,13 +11,13 @@ object DockToHome {
         PLACE_ON_HOME,
         /** Over the dock: the dock's own drop (reorder or swap). */
         REORDER,
-        /** Anywhere else, or in History or Minimal home mode: it eases back to its dock slot. */
+        /** Anywhere else, or in History home mode: it eases back to its dock slot. */
         SETTLE_BACK,
     }
 
     /**
-     * Where a favorite dragged from the dock ends up when it is let go. [homeGrid] is false in History and
-     * Minimal home mode, which have no Home grid. [overHomeCell] is true when the finger is over a Home cell
+     * Where a favorite dragged from the dock ends up when it is let go. [homeGrid] is false in History
+     * home mode, which has no Home grid. [overHomeCell] is true when the finger is over a Home cell
      * the favorite can land in; [overDock] when the release counts as a drop on the dock. A Home cell wins
      * over the dock's margin, which reaches a little past the dock itself.
      */

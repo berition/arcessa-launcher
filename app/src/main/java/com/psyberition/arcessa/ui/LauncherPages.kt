@@ -172,7 +172,7 @@ fun HistoryScreen(
     val dockFullRows = DockGrid.fullRows(dockDynamic, dockGrid.rows, dockUsedRows)
     val dockFullHeight = if (!searching && dockItems.isNotEmpty()) dockHeight(dockIconSize, dockSpec.labels, dockFullRows) else dockHeight
 
-    // Minimal home mode: the history is out of sight until a swipe up (or Show history) or until the
+    // The history slider: the history is out of sight until a swipe up (or Show history) or until the
     // search bar has the focus (also what brings the history up over the Free arrange home page).
     // Coming back to the launcher closes it again, in every mode.
     var historyRevealed by remember { mutableStateOf(false) }
@@ -200,7 +200,7 @@ fun HistoryScreen(
         onDispose { stopResets?.unregister(this) }
     }
 
-    // Back clears the search; with nothing typed it closes a revealed history (Minimal home mode).
+    // Back clears the search; with nothing typed it closes a revealed history.
     // Otherwise it does nothing (this is the home screen).
     BackHandler {
         historyRevealed = MinimalHome.revealedAfterBack(queryNotEmpty = query.isNotEmpty(), revealed = historyRevealed)
@@ -284,8 +284,8 @@ fun HistoryScreen(
     // A search result on its way onto Home (not an item carried from one home page to another).
     val draggingIn = homeDrag.item != null && !homeDrag.fromHome
     // Free arrange: focusing the search bar brings the history up over the home page (typing shows results).
-    // Same focus state as Minimal home mode above; Back and coming back to the launcher end it for both.
-    // Grid (#150): the same slider as Minimal. A swipe up (or Show history) reveals the history too.
+    // Same focus state as the slider above; Back and coming back to the launcher end it for both.
+    // Grid (#150): the history slider. A swipe up (or Show history) reveals the history too.
     val historyOverHome = freeArrange && !searching && (MinimalHome.historyShown(historyRevealed, searchFocused) || draggingIn)
     // The keyboard makes room for the home page while a result is dragged onto it.
     LaunchedEffect(draggingIn) {
@@ -527,7 +527,7 @@ ProvideAreaSurface(SurfaceArea.Search) {                     ResultList(
                         }
                     }
                     if (freeArrange && !searching && !draggingIn) {
-                        // Grid (#150): pulling down past the end of the history hides it again, as in Minimal.
+                        // Grid (#150): pulling down past the end of the history hides it again.
                         MinimalHomePage(
                             shown = true,
                             onShow = {},
@@ -566,24 +566,6 @@ ProvideAreaSurface(SurfaceArea.Search) {                     ResultList(
                                 contentPadding = padding,
                                 underlay = freeArrangeHome,
                             ) {}
-                        },
-                        minimal = { historyContent ->
-                            MinimalHomePage(
-                                shown = MinimalHome.historyShown(historyRevealed, searchFocused),
-                                onShow = {
-                                    animateHistoryHide = true
-                                    historyRevealed = true
-                                },
-                                animate = animateHistoryHide,
-                                onHide = {
-                                    historyRevealed = false
-                                    focusManager.clearFocus(force = true)
-                                    keyboard?.hide()
-                                },
-                                contentPadding = padding,
-                                onMenu = { overlay = Overlay.HistoryHomeMenu },
-                                history = historyContent,
-                            )
                         },
                     )
                 }

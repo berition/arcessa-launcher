@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.update
  * History page, "free_arrange" the arranged home), so a saved mode is read as the same mode.
  */
 enum class HomeMode(val id: String, val label: String, val summary: String) {
-    Minimal("minimal", "Minimal", "Just your dock and the search bar. Swipe up or start typing for history"),
     History("off", "History", "Your recent apps, contacts and shortcuts above the search bar"),
     Grid("free_arrange", "Grid", "A home grid you arrange yourself, slot by slot. Long-press anything and drag it there. Swipe up or tap the search bar to see your history"),
     ;
@@ -24,8 +23,16 @@ enum class HomeMode(val id: String, val label: String, val summary: String) {
         /** What a mode nobody chose means on an existing install: the History page, as it always was. */
         val DEFAULT: HomeMode = History
 
-        /** The mode saved as [id] (current or legacy); anything unknown (or nothing saved) is [DEFAULT]. */
-        fun fromId(id: String?): HomeMode = entries.firstOrNull { it.id == id } ?: DEFAULT
+        /** The saved id of the removed Minimal home mode (#188); whoever had it saved lands on Grid. */
+        const val REMOVED_MINIMAL_ID = "minimal"
+
+        /**
+         * The mode saved as [id] (current or legacy); anything unknown (or nothing saved) is [DEFAULT].
+         * A saved Minimal (#188, in any letter case) reads as Grid, which empty looks the same.
+         */
+        fun fromId(id: String?): HomeMode =
+            if (id.equals(REMOVED_MINIMAL_ID, ignoreCase = true)) Grid
+            else entries.firstOrNull { it.id == id } ?: DEFAULT
     }
 }
 

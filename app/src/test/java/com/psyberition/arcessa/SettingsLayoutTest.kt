@@ -47,9 +47,12 @@ class SettingsLayoutTest {
 
 
 
-    @Test fun homeModeHelpNamesMinimalHistoryAndGrid() {
-        val help = entries().first { it.id == SettingId.HomeMode }.description.orEmpty()
-        for (label in listOf("Minimal", "History", "Grid")) assertTrue(label, help.contains(label))
+    @Test fun homeModeHelpNamesHistoryAndGridButNotTheRemovedMinimal() {
+        val row = entries().first { it.id == SettingId.HomeMode }
+        val help = row.description.orEmpty()
+        for (label in listOf("History", "Grid")) assertTrue(label, help.contains(label))
+        assertFalse(help.contains("Minimal"))
+        assertFalse(row.keywords.orEmpty().contains("minimal"))
         assertFalse(help.contains("Free arrange"))
         assertFalse(help.contains("Off "))
     }

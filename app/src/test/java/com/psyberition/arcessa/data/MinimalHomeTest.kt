@@ -6,17 +6,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MinimalHomeTest {
-    @Test fun minimalIsAThirdModeAndOffStaysTheDefault() {
-        assertEquals(listOf(HomeMode.Minimal, HomeMode.History, HomeMode.Grid), HomeMode.entries)
+    @Test fun onlyHistoryAndGridAreHomeModesAndHistoryStaysTheDefault() {
+        assertEquals(listOf(HomeMode.History, HomeMode.Grid), HomeMode.entries)
         assertEquals(HomeMode.History, HomeMode.DEFAULT)
-        assertEquals(HomeMode.Minimal, HomeMode.fromId("minimal"))
-        assertEquals(HomeMode.Minimal, HomeMode.fromId(HomeMode.Minimal.id))
-        assertEquals(listOf("minimal", "off", "free_arrange"), HomeMode.entries.map { it.id })
+        assertEquals(listOf("off", "free_arrange"), HomeMode.entries.map { it.id })
+        assertTrue(HomeMode.entries.none { it.id.equals("minimal", ignoreCase = true) || it.label == "Minimal" })
     }
 
-    @Test fun modeNamesInSettingsAreOffFreeArrangeMinimal() {
-        assertEquals(listOf("Minimal", "History", "Grid"), HomeMode.entries.map { it.label })
-        assertTrue(HomeMode.Minimal.summary.contains("dock"))
+    @Test fun aSavedMinimalLandsOnGrid() {
+        // Minimal was removed (#188): whoever had it saved, in prefs or a backup, gets Grid.
+        for (id in listOf("minimal", "MINIMAL", "Minimal")) assertEquals(id, HomeMode.Grid, HomeMode.fromId(id))
+        assertEquals(HomeMode.History, HomeMode.fromId("off"))
+        assertEquals(HomeMode.Grid, HomeMode.fromId("free_arrange"))
+    }
+
+    @Test fun modeNamesInSettingsAreHistoryAndGrid() {
+        assertEquals(listOf("History", "Grid"), HomeMode.entries.map { it.label })
     }
 
     @Test fun historyIsHiddenUntilRevealedOrTheSearchBarIsFocused() {
@@ -104,8 +109,7 @@ class MinimalHomeTest {
         assertEquals(listOf("query", "history", "history2"), ran)
     }
 
-    @Test fun gridGetsTheHistorySliderLikeMinimalAndHistoryModeDoesNot() {
-        assertTrue(MinimalHome.hasSlider(HomeMode.Minimal))
+    @Test fun gridKeepsTheHistorySliderAndHistoryModeDoesNot() {
         assertTrue(MinimalHome.hasSlider(HomeMode.Grid))
         assertFalse(MinimalHome.hasSlider(HomeMode.History))
     }

@@ -377,8 +377,8 @@ fun buildSettingEntries(
         SettingEntry(
             SettingId.HomeMode, "Home mode", SettingKind.Choice, category = SettingsCategory.Home,
             subtitle = homeModeLabel,
-            description = "What sits above the search bar while you aren't typing. History shows your recent apps, contacts and shortcuts. Grid is a home page you set up yourself: search for something, then press, hold and drag it up there. Minimal shows just your dock and the search bar",
-            keywords = "home screen page mode free arrange arrangement layout grid icons drag place pin desktop classic history minimal",
+            description = "What sits above the search bar while you aren't typing. History shows your recent apps, contacts and shortcuts. Grid is a home page you set up yourself: search for something, then press, hold and drag it up there.",
+            keywords = "home screen page mode free arrange arrangement layout grid icons drag place pin desktop classic history",
             iconRes = R.drawable.ic_home,
         ),
         grid(SettingsCategory.Home, GridSurface.Home, "Grid size"),

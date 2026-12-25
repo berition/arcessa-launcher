@@ -199,7 +199,6 @@ fun FreeArrangePages(
                 pageCount = pageCount,
                 isCurrent = isCurrent,
                 pages = control,
-                homeEmpty = pages.all { p -> p.all { it == null } } && widgets.isEmpty(),
                 widgets = widgets.filter { it.page == page },
                 widgetActions = pageWidgetActions,
                 resizingWidget = resizingWidget,
