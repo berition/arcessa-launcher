@@ -518,31 +518,39 @@ ProvideAreaSurface(SurfaceArea.Search) {                     ResultList(
                         selectedKey = selectedKey,
                     ) }
                 }
-                if (searching || historyOverHome) {
-                    // Search results, or (Free arrange) the history while the search bar is focused or it was swiped up.
+                if (freeArrange && !searching && !draggingIn) {
+                    // Grid (#150, #169): one history sheet, kept composed while it opens and closes, so it slides
+                    // up over the home pages and back down the same way as in Minimal instead of appearing at once.
+                    // Pulling down past the end of the history hides it again, as in Minimal.
+                    MinimalHomePage(
+                        shown = MinimalHome.historyShown(historyRevealed, searchFocused),
+                        onShow = {
+                            animateHistoryHide = true
+                            historyRevealed = true
+                        },
+                        onHide = {
+                            historyRevealed = false
+                            focusManager.clearFocus(force = true)
+                            keyboard?.hide()
+                        },
+                        animate = animateHistoryHide,
+                        contentPadding = padding,
+                        underlay = freeArrangeHome,
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            resultList()
+                            if (items.isEmpty() && history.ready) EmptyHistory(Modifier.align(Alignment.BottomCenter), padding)
+                        }
+                    }
+                } else if (searching || historyOverHome) {
+                    // Search results, or (Free arrange) the history while a result is dragged onto the home page.
                     val overHome: @Composable () -> Unit = {
                         Box(Modifier.fillMaxSize()) {
                             resultList()
                             if (!searching && items.isEmpty() && history.ready) EmptyHistory(Modifier.align(Alignment.BottomCenter), padding)
                         }
                     }
-                    if (freeArrange && !searching && !draggingIn) {
-                        // Grid (#150): pulling down past the end of the history hides it again, as in Minimal.
-                        MinimalHomePage(
-                            shown = true,
-                            onShow = {},
-                            animate = animateHistoryHide,
-                            onHide = {
-                                historyRevealed = false
-                                focusManager.clearFocus(force = true)
-                                keyboard?.hide()
-                            },
-                            contentPadding = padding,
-                            history = overHome,
-                        )
-                    } else {
-                        overHome()
-                    }
+                    overHome()
                     if (freeArrange && draggingIn) freeArrangeHome()
                 } else {
                     HomePageHost(
