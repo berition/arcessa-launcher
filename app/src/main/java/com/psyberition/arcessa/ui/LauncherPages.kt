@@ -516,6 +516,8 @@ ProvideAreaSurface(SurfaceArea.Search) {                     ResultList(
                         labels = listSpec.labels,
                         userScrollEnabled = scrollEnabled,
                         selectedKey = selectedKey,
+                        // Search results only (#178): folders never stretch to 2 cells. History keeps its lone full-width card.
+                        lockFoldersToOneCell = searching,
                     ) }
                 }
                 if (searching || historyOverHome) {

@@ -115,6 +115,8 @@ fun <T : Any> SharedGrid(
     state: LazyListState = rememberLazyListState(),
     fullSpan: (T) -> Boolean = { false },
     columns: Int = 2,
+    /** Items that stay one cell wide when they are the lone card of a two-column row, instead of taking the whole row (#178). */
+    singleCell: (T) -> Boolean = { false },
     userScrollEnabled: Boolean = true,
     /** Settings (#120): show the platform overscroll stretch even when every row fits on screen. */
     alwaysOverscroll: Boolean = false,
@@ -122,7 +124,7 @@ fun <T : Any> SharedGrid(
     arriveOnOpen: Boolean = false,
     itemContent: @Composable (item: T, iconOnRight: Boolean, corners: CardCorners) -> Unit,
 ) {
-    val rows = remember(items, fullSpan, columns) { gridRows(items, fullSpan, columns) }
+    val rows = remember(items, fullSpan, columns, singleCell) { gridRows(items, fullSpan, columns, singleCell) }
     // Full-width cards (single column, lone cards) follow the handedness; paired cards keep the
     // outer-icon rule.
     val fullWidthIconOnRight = LocalHandedness.current.fullWidthIconOnRight
@@ -313,6 +315,7 @@ internal fun <T : Any> gridRows(
     items: List<T>,
     fullSpan: (T) -> Boolean = { false },
     columns: Int = 2,
+    singleCell: (T) -> Boolean = { false },
 ): List<GridRow<T>> {
     val cols = columns.coerceAtLeast(1)
     val rows = ArrayList<GridRow<T>>(items.size / cols + 2)
@@ -320,6 +323,7 @@ internal fun <T : Any> gridRows(
     fun flush() {
         if (pending.isEmpty()) return
         rows += when {
+            cols == 2 && pending.size == 1 && singleCell(pending[0]) -> GridRow.Pair(pending[0], null)
             cols == 2 && pending.size == 1 -> GridRow.Single(pending[0])
             cols == 2 -> GridRow.Pair(pending[0], pending[1])
             else -> GridRow.Tiles(pending.toList())
