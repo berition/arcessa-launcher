@@ -118,7 +118,10 @@ fun HistoryScreen(
     var overlay by remember { mutableStateOf<Overlay?>(null) }
 
     val searching = query.isNotBlank()
-    val searchResults = remember(directory, query) { if (query.isBlank()) emptyList() else directory.results(query) }
+    val tagSearchResults by viewModel.tagSearchResults.collectAsState()
+    val searchResults = remember(directory, query, tagSearchResults) {
+        if (query.isBlank()) emptyList() else directory.results(query, tagSearchResults)
+    }
     val iconSize = if (iconLarge) CardIconSizeLarge else CardIconSize
     // Grid size and name tags (Settings > Grid size): the list shows history or search results, each with its own.
     val historySpec = grid[GridSurface.History]

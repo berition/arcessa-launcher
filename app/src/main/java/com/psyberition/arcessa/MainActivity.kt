@@ -152,6 +152,7 @@ import com.psyberition.arcessa.ui.withBorder
 import com.psyberition.arcessa.ui.SurfaceStyleDialog
 import com.psyberition.arcessa.ui.DockOrderDialog
 import com.psyberition.arcessa.ui.HomeModeDialog
+import com.psyberition.arcessa.ui.TagSearchResultsDialog
 import com.psyberition.arcessa.ui.DockFullSnackbar
 import com.psyberition.arcessa.data.GridEnv
 import com.psyberition.arcessa.data.GridSize
@@ -1020,6 +1021,7 @@ private fun SettingsScreen(
     val excludeFavorites by viewModel.excludeFavorites.collectAsState()
     val dockSort by viewModel.dockSort.collectAsState()
     val homeMode by viewModel.homeMode.collectAsState()
+    val tagSearchResults by viewModel.tagSearchResults.collectAsState()
     val addNewAppsToHistory by viewModel.addNewAppsToHistory.collectAsState()
     val launcherDefaults by viewModel.launcherDefaults.collectAsState()
     val callDefaultLabel = remember(launcherDefaults.call) { launcherDefaults.call?.let(viewModel::packageLabel) ?: ASK_LABEL }
@@ -1084,7 +1086,7 @@ private fun SettingsScreen(
     val updatesSummary = "Version " + app.versionName + "  ·  " + Distribution.NAME
     val starredSearch = defaultSearchTarget?.label
     val searchAppsLine = searchAppsSummary + (if (starredSearch != null) "  ·  ★ " + starredSearch else "")
-    val all = remember(tagsSummary, isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, shortcutsSummary, deviceSettingsOn, forcePortrait, gridSettings, gridEnv, leftHanded, excludeFavorites, surfaces, defaultSearchLabel, searchAppsLine, callDefaultLabel, messageDefaultLabel, hiddenSummary, excludedSummary, forcePortraitUnavailable, addNewAppsToHistory, dockSort, homeMode, drawerExcludeFavorites, dockDynamic) {
+    val all = remember(tagsSummary, isDefaultLauncher, iconPackLabel, style, app, contactsOn, shortcutsOn, shortcutsAccess, shortcutsSummary, deviceSettingsOn, forcePortrait, gridSettings, gridEnv, leftHanded, excludeFavorites, surfaces, defaultSearchLabel, searchAppsLine, callDefaultLabel, messageDefaultLabel, hiddenSummary, excludedSummary, forcePortraitUnavailable, addNewAppsToHistory, dockSort, homeMode, drawerExcludeFavorites, dockDynamic, tagSearchResults) {
         buildSettingEntries(
             isDefaultLauncher = isDefaultLauncher, iconPackLabel = iconPackLabel, style = style, app = app,
             contactsEnabled = contactsOn, shortcutsEnabled = shortcutsOn, shortcutsAccess = shortcutsAccess, shortcutsSummary = shortcutsSummary,
@@ -1094,7 +1096,7 @@ private fun SettingsScreen(
             callDefaultLabel = callDefaultLabel, messageDefaultLabel = messageDefaultLabel, tagsSummary = tagsSummary,
             hiddenAppsSummary = hiddenSummary, historyExcludedSummary = excludedSummary,
             forcePortraitUnavailableReason = forcePortraitUnavailable, addNewAppsToHistory = addNewAppsToHistory,
-            dockOrderLabel = dockSort.label, homeModeLabel = homeMode.label, gridEnv = gridEnv, surfaceBorder = surfaceBorder,
+            dockOrderLabel = dockSort.label, homeModeLabel = homeMode.label, tagSearchResultsLabel = tagSearchResults.label, gridEnv = gridEnv, surfaceBorder = surfaceBorder,
             surfaces = surfaces, drawerExcludeFavorites = drawerExcludeFavorites, dockDynamic = dockDynamic,
             importExport = true,
         )
@@ -1190,6 +1192,14 @@ private fun SettingsScreen(
             selected = homeMode,
             onSelect = {
                 viewModel.setHomeMode(it)
+                dialog = null
+            },
+            onDismiss = { dialog = null },
+        )
+        SettingsDialog.TagSearchResults -> TagSearchResultsDialog(
+            selected = tagSearchResults,
+            onSelect = {
+                viewModel.setTagSearchResults(it)
                 dialog = null
             },
             onDismiss = { dialog = null },
@@ -1399,6 +1409,7 @@ private fun SettingsScreen(
                 SettingId.ExcludeFavorites -> viewModel.setExcludeFavorites(!excludeFavorites)
                 SettingId.DockOrder -> dialog = SettingsDialog.DockOrder
                 SettingId.HomeMode -> dialog = SettingsDialog.HomeMode
+                SettingId.TagSearchResults -> dialog = SettingsDialog.TagSearchResults
                 SettingId.AddNewApps -> viewModel.setAddNewAppsToHistory(!addNewAppsToHistory)
                 SettingId.HistoryExcluded -> dialog = SettingsDialog.HistoryExcluded
                 SettingId.HiddenApps -> onOpenHidden()

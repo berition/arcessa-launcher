@@ -68,7 +68,7 @@ object SettingsBackup {
         }
         keys(
             Kind.S,
-            "icon_pack", "icon_shape", "card_background", "dock_sort", "home_mode", "surface_style",
+            "icon_pack", "icon_shape", "card_background", "dock_sort", "home_mode", "tag_search_results", "surface_style",
             "default_search", "launcher_default_call", "launcher_default_message", AppVisibilityStore.PREF_EXCLUDED,
             "favorites", "home_layout", "seen_launchable_packages", "launch_counts", "links_json",
             "contact_photo_picks", "shortcut_choices",
