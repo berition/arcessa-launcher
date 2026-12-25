@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.psyberition.arcessa.R
@@ -551,4 +553,54 @@ fun DynamicDockToggle(on: Boolean, onToggle: () -> Unit) {
         trailing = { MiniSwitch(on) },
         subtitle = "Cards share the dock's width, however many favorites you have",
     ) {}
+}
+
+/**
+ * The quick category switcher (#179): opened by tapping the category label at the bottom of a browsed
+ * Settings category. A text list of every Settings category in dock order; the current one is
+ * highlighted, and tapping one jumps straight to it. Back and a tap outside close it.
+ */
+@Composable
+fun CategorySwitcherWindow(current: SettingsCategory, onSelect: (SettingsCategory) -> Unit, onDismiss: () -> Unit) {
+    SettingsDialogFrame(title = "Categories", onDismiss = onDismiss) {
+        for (category in SettingsCategory.entries) {
+            CategorySwitcherRow(category, selected = category == current) { onSelect(category) }
+        }
+    }
+}
+
+/** One text row of [CategorySwitcherWindow], following the handedness like the other dialog rows. */
+@Composable
+private fun CategorySwitcherRow(category: SettingsCategory, selected: Boolean, onClick: () -> Unit) {
+    val surface = LocalSurface.current
+    val rowShape = RoundedCornerShape(CardCornerRadius)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(rowShape)
+            .then(if (selected) Modifier.background(surface.selected) else Modifier)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = category.label,
+            modifier = Modifier.weight(1f),
+            textAlign = LocalHandedness.current.textAlign,
+            color = surface.content,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (selected) {
+            Spacer(Modifier.width(16.dp))
+            Image(
+                painter = painterResource(R.drawable.ic_check),
+                contentDescription = "Current category",
+                colorFilter = ColorFilter.tint(surface.content),
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
 }
