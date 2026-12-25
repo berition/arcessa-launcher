@@ -71,10 +71,13 @@ class UnifiedPageIndicatorTest {
 
     @Test fun marksStartIndentedToTheEndOfTheDrawerButtonCornerRounding() {
         assertEquals(SearchBarSideMargin + CardCornerRadius, PageIndicatorSideIndent)
-        assertEquals(PageIndicatorSideIndent, indicatorSidePadding(thumbSideIsPill = true))
-        // A dot is centred in its hit box, so the row padding leaves out that inset.
-        assertEquals(PageIndicatorSideIndent - (HomePageDotHit - HomePageDotSize) / 2, indicatorSidePadding(thumbSideIsPill = false))
-        assertEquals(26.dp, indicatorSidePadding(thumbSideIsPill = false))
+        // The pill and a dot both sit 6 dp inside their item box, so the row padding leaves out that inset
+        // and the visible outer edge of either mark lands at PageIndicatorSideIndent (32 dp).
+        val inset = (HomePageDotHit - HomePageDotSize) / 2
+        assertEquals(PageIndicatorSideIndent - inset, indicatorSidePadding())
+        assertEquals(26.dp, indicatorSidePadding())
+        assertEquals(PageIndicatorSideIndent, indicatorSidePadding() + inset)
+        assertEquals(32.dp, indicatorSidePadding() + inset)
     }
 
     @Test fun tappingThePillGoesHomeFromAnotherPageAndShowsHistoryOnTheHomePage() {

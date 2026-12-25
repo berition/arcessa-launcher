@@ -267,12 +267,11 @@ internal fun HomePageDots(
     onShowHistory: () -> Unit = {},
 ) {
     val items = unifiedIndicatorItems(count, primary, current)
-    val thumbIsPill = thumbSideItem(items, leftHanded)?.mark == IndicatorMark.Pill
     Row(
         modifier
             .fillMaxWidth()
             .height(HomePageDotsHeight)
-            .padding(horizontal = indicatorSidePadding(thumbIsPill)),
+            .padding(horizontal = indicatorSidePadding()),
         horizontalArrangement = if (pageIndicatorOnLeft(leftHanded)) Arrangement.Start else Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
