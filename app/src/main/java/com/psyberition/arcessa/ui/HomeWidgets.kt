@@ -849,7 +849,7 @@ internal fun widgetActionsFor(vm: AppListViewModel, surface: WidgetSurface, setO
     onResizeDone = vm::endWidgetResize,
 )
 
-/** The menu of the History and Minimal homes (press and hold an empty spot): change the wallpaper (#145). Widgets are Grid-only. */
+/** The menu of the History home (press and hold an empty spot): change the wallpaper (#145). Widgets are Grid-only. */
 @Composable
 internal fun HistoryHomeMenuDialog(onWallpaper: () -> Unit, dismiss: () -> Unit) {
     LauncherDialog(dismiss) {

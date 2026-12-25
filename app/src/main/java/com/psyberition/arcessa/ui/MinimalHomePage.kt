@@ -44,7 +44,8 @@ import com.psyberition.arcessa.data.MinimalHome
 import androidx.compose.ui.unit.Velocity
 
 /**
- * The Minimal home mode: with [shown] false the area above the dock is empty but for a small handle,
+ * The history slider over Grid home (#150; named for the removed Minimal home mode, #188): with
+ * [shown] false the Grid home pages show under a small handle,
  * and a swipe up on it calls [onShow]. With [shown] true the [history] fills it; pulling down past
  * its end calls [onHide] (Back does too, see the caller). For the screen reader the empty home is one
  * element with a Show history action, and the open history carries a Hide history action, so the
@@ -61,8 +62,8 @@ fun MinimalHomePage(
     /** Press and hold the bare home (#145): its menu, Wallpaper. */
     onMenu: () -> Unit = {},
     /**
-     * Grid home (#150): the home pages drawn under the slider while the history is hidden. Null for
-     * Minimal, whose home is empty but for the handle. With it, the swipe up is only watched, never taken,
+     * Grid home (#150): the home pages drawn under the slider while the history is hidden. Null only
+     * draws the bare handle, as the removed Minimal home mode did (#188). With it, the swipe up is only watched, never taken,
      * so the pages keep their swipes, drags and menus, and the screen reader keeps the pages' own elements.
      */
     underlay: (@Composable () -> Unit)? = null,

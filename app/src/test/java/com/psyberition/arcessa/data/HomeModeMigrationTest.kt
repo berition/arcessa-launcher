@@ -6,12 +6,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Home modes after the rename to Minimal, History and Grid, and Grid as the new-install default. */
+/** Home modes History and Grid (Minimal was removed in #188), and Grid as the new-install default. */
 class HomeModeMigrationTest {
     @Test fun legacyIdsStillReadAsTheSameMode() {
         assertEquals(HomeMode.History, HomeMode.fromId("off"))
         assertEquals(HomeMode.Grid, HomeMode.fromId("free_arrange"))
-        assertEquals(HomeMode.Minimal, HomeMode.fromId("minimal"))
+        // Minimal is gone (#188): a saved Minimal lands on Grid.
+        assertEquals(HomeMode.Grid, HomeMode.fromId("minimal"))
         assertEquals(HomeMode.History, HomeMode.fromId(null))
     }
 

@@ -256,6 +256,11 @@ object SettingsBackup {
             // A folder tile (#143) that names no valid tag can't be shown: its slot is left empty.
             val value = if (file == MAIN && key == PREF_HOME_LAYOUT && read is Value.S) {
                 Value.S(HomeFolders.sanitizeLayout(read.v))
+            } else if (file == MAIN && key == AppRepository.PREF_HOME_MODE && read is Value.S &&
+                read.v.equals(HomeMode.REMOVED_MINIMAL_ID, ignoreCase = true)
+            ) {
+                // A backup from before Minimal was removed (#188) restores Grid instead.
+                Value.S(HomeMode.Grid.id)
             } else if (file == MAIN && key == PREF_FAVORITES && read is Value.S) {
                 // A dock folder (#143) that names no valid tag can't be shown: its slot is left empty.
                 Value.S(HomeFolders.sanitizeDock(read.v))

@@ -100,7 +100,7 @@ class ItemMenuTest {
 
     @Test
     fun destructiveActionsWithoutRemoveStartAboveTheBottomRow() {
-        // Minimal home, not a favorite: no Remove at all, but Hide app and Uninstall remain.
+        // History home, not a favorite: no Remove at all, but Hide app and Uninstall remain.
         val f = app(ItemMenuSource.Grid, homeActions = false, favorite = false)
         val right = layout(f, leftHanded = false)
         assertEquals(listOf(null, AI), right.last())

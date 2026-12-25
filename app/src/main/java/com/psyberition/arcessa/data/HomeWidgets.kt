@@ -7,7 +7,7 @@ import kotlin.math.floor
  * Which home a widget sits on. Only the Grid home has widgets: [Grid] widgets live on a Grid home page, next to
  * items the user placed. [History] is kept so widgets saved on the History home by 1.6.0-beta.1 still read back
  * (see [WidgetLayout.withoutLegacy]); they are dropped when the widgets are loaded, and nothing puts a widget
- * on History or Minimal any more.
+ * on History any more.
  */
 enum class WidgetSurface(val id: String) {
     Grid("grid"),

@@ -128,7 +128,7 @@ fun HomeOverlays(
             val widget = widgets.firstOrNull { it.id == overlay.widgetId }
             if (widget == null) dismiss() else WidgetMenuDialog(widget, onResize = { vm.startWidgetResize(widget.id) }, onRemove = { vm.removeWidget(widget) }, dismiss = dismiss)
         }
-        // The History and Minimal homes offer Wallpaper only: widgets are Grid-only.
+        // The History home offers Wallpaper only: widgets are Grid-only.
         Overlay.HistoryHomeMenu -> HistoryHomeMenuDialog(
             onWallpaper = { setOverlay(Overlay.WallpaperMenu) },
             dismiss = dismiss,
