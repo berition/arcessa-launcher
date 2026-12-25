@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.psyberition.arcessa.data.MinimalHome
 import androidx.compose.ui.unit.Velocity
@@ -192,15 +193,24 @@ fun MinimalHomePage(
     }
 }
 
+/** Gap between the bottom of the area above the dock (and the search pill) and the history drag pill. */
+internal val HistoryHandleBottomGap = 10.dp
+
+/** Height of the history drag pill. */
+internal val HistoryHandleHeight = 4.dp
+
+/** From the bottom of the area above the dock (and the search pill) to the top of the history drag pill. */
+internal val HistoryHandleTop: Dp = HistoryHandleBottomGap + HistoryHandleHeight
+
 /** A quiet handle just above the dock: there is something up here. */
 @Composable
 private fun BoxScope.HistoryHandle(contentPadding: PaddingValues) {
     Box(
         Modifier
             .align(Alignment.BottomCenter)
-            .padding(bottom = contentPadding.calculateBottomPadding() + 10.dp)
+            .padding(bottom = contentPadding.calculateBottomPadding() + HistoryHandleBottomGap)
             .width(36.dp)
-            .height(4.dp)
+            .height(HistoryHandleHeight)
             .clip(RoundedCornerShape(2.dp))
             .background(Color.White.copy(alpha = 0.4f)),
     )

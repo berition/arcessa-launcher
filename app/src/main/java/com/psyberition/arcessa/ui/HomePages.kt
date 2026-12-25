@@ -216,7 +216,7 @@ fun FreeArrangePages(
                 modifier = Modifier
                     .align(if (leftHanded) Alignment.BottomStart else Alignment.BottomEnd)
                     .padding(
-                        bottom = contentPadding.calculateBottomPadding() + gridHomeCellHeight(
+                        bottom = contentPadding.calculateBottomPadding() + gridHomeBottomPillClearance() + gridHomeCellHeight(
                             maxWidth = maxWidth,
                             maxHeight = maxHeight,
                             contentPadding = contentPadding,
