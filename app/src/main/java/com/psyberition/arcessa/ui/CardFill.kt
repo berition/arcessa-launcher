@@ -16,7 +16,7 @@ import com.psyberition.arcessa.data.contrastRatio
 /** The card background choice (Settings > Icons) and the colour used when it is Custom. */
 @Immutable
 data class CardBackgroundChoice(
-    val mode: CardBackground = CardBackground.Surface,
+    val mode: CardBackground = CardBackground.Adaptive,
     val customColor: Int = DEFAULT_CUSTOM_COLOR,
     /** Cards > Border: true or false, or null to follow the Border of the screen the card is on. */
     val border: Boolean? = null,

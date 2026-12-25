@@ -62,7 +62,7 @@ data class IconStyle(
     val large: Boolean = false,
     val shape: IconShape = IconShape.System,
     val force: Boolean = false,
-    val cardBackground: CardBackground = CardBackground.Surface,
+    val cardBackground: CardBackground = CardBackground.Adaptive,
 ) {
     /** Adaptive cards: the former "Colored cards" look, which draws System-shape icons as the glyph alone. */
     val coloredCards: Boolean get() = cardBackground.glyphOnlyIcons
