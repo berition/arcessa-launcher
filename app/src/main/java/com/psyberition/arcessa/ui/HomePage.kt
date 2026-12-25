@@ -988,7 +988,7 @@ private fun HomeTile(item: HomeItem, actions: ResultActions, iconSize: Dp, iconE
                         .background(Color.Black.copy(alpha = 0.45f))
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                     color = FolderNameOnMicroCards,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = cardLabelTextStyle(),
                     textAlign = if (iconOnRight) TextAlign.Start else TextAlign.End,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1023,7 +1023,7 @@ private fun HomeTile(item: HomeItem, actions: ResultActions, iconSize: Dp, iconE
                 text = item.label,
                 modifier = Modifier.weight(1f),
                 color = if (card != null) fill.label else Color.White,
-                style = if (card != null && !fill.labelShadow) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelMedium.copy(shadow = LabelShadow),
+                style = if (card != null && !fill.labelShadow) cardLabelTextStyle() else cardLabelTextStyle().copy(shadow = LabelShadow),
                 textAlign = if (iconOnRight) TextAlign.End else TextAlign.Start,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

@@ -282,7 +282,7 @@ fun FavoritesDock(
                                 .background(Color.Black.copy(alpha = 0.45f))
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                             color = FolderNameOnMicroCards,
-                            style = MaterialTheme.typography.labelSmall,
+                            style = cardLabelTextStyle(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -355,9 +355,9 @@ private fun DockCell(label: String, labels: Boolean, fill: CardFill, iconOnRight
                 text = label,
                 modifier = Modifier.weight(1f).clearAndSetSemantics {},
                 color = fill.label,
-                style = MaterialTheme.typography.labelSmall.let { if (fill.labelShadow) it.copy(shadow = LabelShadow) else it },
+                style = cardLabelTextStyle().let { if (fill.labelShadow) it.copy(shadow = LabelShadow) else it },
                 textAlign = if (iconOnRight) TextAlign.End else TextAlign.Start,
-                maxLines = 1,
+                maxLines = CardLabelMaxLines,
                 overflow = TextOverflow.Ellipsis,
             )
         }
