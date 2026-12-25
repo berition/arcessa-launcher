@@ -72,6 +72,7 @@ import com.psyberition.arcessa.data.DockRows
 import com.psyberition.arcessa.data.DockSlots
 import com.psyberition.arcessa.data.DockToHome
 import com.psyberition.arcessa.data.HomeLayout
+import com.psyberition.arcessa.data.GridHomeDrag
 import com.psyberition.arcessa.data.HomeMode
 import com.psyberition.arcessa.data.MinimalHome
 import com.psyberition.arcessa.data.SearchApp
@@ -278,6 +279,8 @@ fun HistoryScreen(
     // Dropped on the home page: back to it, so the new item is seen in its place.
     homeDrag.onDropped = {
         onQueryChange("")
+        // The history over Grid home (#172) goes away with the drop, so the new item is seen in its place.
+        historyRevealed = GridHomeDrag.historyRevealedAfterDrag(dropped = true, revealedBefore = historyRevealed)
         focusManager.clearFocus(force = true)
         keyboard?.hide()
     }
@@ -294,7 +297,12 @@ fun HistoryScreen(
             keyboard?.hide()
         }
     }
-    val actions = remember(menuActions, freeArrange, homeDrag) {
+    // The history over Grid home (#172): starting a drag swaps the slider that holds the history for the plain
+    // list, which takes the card's gesture away with it. Such a drag is handed over to be carried onto Home, as
+    // one from the drawer is (#92), so the box around the pages follows the finger from there. Search results
+    // stay composed during their drag, so they keep following the card.
+    val carryHistoryToHome = GridHomeDrag.carryHistoryDrag(freeArrange, historyOverHome, draggingIn)
+    val actions = remember(menuActions, freeArrange, homeDrag, carryHistoryToHome) {
         if (!freeArrange) menuActions else ResultActions(
             cachedIcon = menuActions.cachedIcon,
             loadIcon = menuActions.loadIcon,
@@ -304,6 +312,7 @@ fun HistoryScreen(
             onLongClick = menuActions.onLongClick,
             homeDrag = homeDrag,
             onMenuInterrupted = { if (overlay is Overlay.Menu) overlay = null },
+            carryToHome = carryHistoryToHome,
         )
     }
     val homeActions = remember(viewModel) {
