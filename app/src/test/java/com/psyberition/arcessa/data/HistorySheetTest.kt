@@ -81,4 +81,77 @@ class HistorySheetTest {
         assertFalse(HistorySheet.usesSheet(HomeMode.History))
         for (mode in HomeMode.entries) assertEquals(MinimalHome.hasSlider(mode), HistorySheet.usesSheet(mode))
     }
+
+    @Test fun gridUnderlayIsShownWhileClosedAndFadesOutAsTheSheetOpens() {
+        assertEquals(1f, HistorySheet.underlayAlpha(0f), 0f)
+        assertEquals(0.75f, HistorySheet.underlayAlpha(0.25f), 0.0001f)
+        assertEquals(0.5f, HistorySheet.underlayAlpha(0.5f), 0.0001f)
+        assertEquals(0.1f, HistorySheet.underlayAlpha(0.9f), 0.0001f)
+        assertTrue(HistorySheet.underlayVisible(0f))
+        assertTrue(HistorySheet.underlayVisible(0.9f))
+    }
+
+    @Test fun gridUnderlayIsGoneOnceTheSheetIsOpen() {
+        assertEquals(0f, HistorySheet.underlayAlpha(1f), 0f)
+        assertFalse(HistorySheet.underlayVisible(1f))
+        // Out-of-range progress is treated as the nearest end.
+        assertFalse(HistorySheet.underlayVisible(1.5f))
+        assertEquals(1f, HistorySheet.underlayAlpha(-0.5f), 0f)
+        // Not-a-number progress counts as closed, like [HistorySheet.clamp].
+        assertEquals(1f, HistorySheet.underlayAlpha(Float.NaN), 0f)
+    }
+
+    @Test fun gridUnderlayTakesTouchesOnlyWhileTheSheetIsClosed() {
+        assertTrue(HistorySheet.underlayInteractive(0f))
+        assertFalse(HistorySheet.underlayInteractive(0.01f))
+        assertFalse(HistorySheet.underlayInteractive(0.5f))
+        assertFalse(HistorySheet.underlayInteractive(1f))
+    }
+
+    @Test fun leftoverPullDownPastTheListEndMovesTheSheet() {
+        val pull = HistorySheetNestedPull()
+        // Nothing left over (the list scrolled it): the sheet stays put.
+        assertEquals(0f, pull.onPostScroll(0f, userInput = true, sheetShown = true), 0f)
+        // Upward leftovers never start a pull.
+        assertEquals(0f, pull.onPostScroll(-20f, userInput = true, sheetShown = true), 0f)
+        assertFalse(pull.pulling)
+        assertEquals(12f, pull.onPostScroll(12f, userInput = true, sheetShown = true), 0f)
+        assertTrue(pull.pulling)
+        assertEquals(8f, pull.onPostScroll(8f, userInput = true, sheetShown = true), 0f)
+        assertEquals(20f, pull.pulledDownPx, 0f)
+    }
+
+    @Test fun flingsAndAClosedSheetDoNotStartANestedPull() {
+        val pull = HistorySheetNestedPull()
+        assertEquals(0f, pull.onPostScroll(30f, userInput = false, sheetShown = true), 0f)
+        assertEquals(0f, pull.onPostScroll(30f, userInput = true, sheetShown = false), 0f)
+        assertEquals(0f, pull.onPostScroll(Float.NaN, userInput = true, sheetShown = true), 0f)
+        assertFalse(pull.pulling)
+    }
+
+    @Test fun upwardMovesPushAPartlyPulledSheetBackUpBeforeTheListScrolls() {
+        val pull = HistorySheetNestedPull()
+        // Before any pull, upward moves go to the list.
+        assertEquals(0f, pull.onPreScroll(-15f, userInput = true, sheetProgress = 1f), 0f)
+        pull.onPostScroll(40f, userInput = true, sheetShown = true)
+        // Sheet part way down: the upward move goes to the sheet.
+        assertEquals(-15f, pull.onPreScroll(-15f, userInput = true, sheetProgress = 0.96f), 0f)
+        assertEquals(25f, pull.pulledDownPx, 0f)
+        // Downward moves are not taken before the list.
+        assertEquals(0f, pull.onPreScroll(10f, userInput = true, sheetProgress = 0.96f), 0f)
+        // Flings do not move the sheet.
+        assertEquals(0f, pull.onPreScroll(-10f, userInput = false, sheetProgress = 0.96f), 0f)
+        // Back at fully open: upward moves scroll the list again.
+        assertEquals(0f, pull.onPreScroll(-10f, userInput = true, sheetProgress = 1f), 0f)
+    }
+
+    @Test fun stoppingTheScrollEndsThePullOnce() {
+        val pull = HistorySheetNestedPull()
+        assertFalse(pull.onScrollStopped())
+        pull.onPostScroll(40f, userInput = true, sheetShown = true)
+        assertTrue(pull.onScrollStopped())
+        assertFalse(pull.pulling)
+        assertEquals(0f, pull.pulledDownPx, 0f)
+        assertFalse(pull.onScrollStopped())
+    }
 }

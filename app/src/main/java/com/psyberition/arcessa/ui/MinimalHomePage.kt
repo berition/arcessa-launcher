@@ -32,6 +32,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
@@ -43,8 +46,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.psyberition.arcessa.data.HistorySheet
+import com.psyberition.arcessa.data.HistorySheetNestedPull
 import com.psyberition.arcessa.data.MinimalHome
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -165,8 +170,10 @@ fun MinimalHomePage(
     }
 
     Box(Modifier.fillMaxSize().onSizeChanged { travelPx = it.height }) {
-        if (underlay != null) {
+        if (underlay != null && HistorySheet.underlayVisible(sheet.value)) {
             // Grid home: the pages stay underneath and keep their own gestures; the swipe up is watched.
+            // They fade out as the sheet slides up and are not composed once it is open, so they never
+            // show through the open history list, which sits over the wallpaper.
             val watch = remember { MinimalHome.SwipeUpWatch() }
             Box(
                 Modifier
@@ -230,7 +237,31 @@ fun MinimalHomePage(
                         customActions = listOf(CustomAccessibilityAction(MinimalHome.SHOW_ACTION) { currentShow(); true })
                     },
             ) {
-                underlay()
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { alpha = HistorySheet.underlayAlpha(sheet.value) },
+                ) {
+                    underlay()
+                }
+                if (!HistorySheet.underlayInteractive(sheet.value)) {
+                    // The sheet is sliding over the pages: they neither show fully nor take touches.
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .pointerInput(Unit) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    down.consume()
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        event.changes.forEach { it.consume() }
+                                        if (event.changes.all { !it.pressed }) break
+                                    }
+                                }
+                            },
+                    )
+                }
                 if (sheet.value < 1f) HistoryHandle(contentPadding)
             }
         } else if (sheet.value < 1f || !shown) {
@@ -279,16 +310,61 @@ fun MinimalHomePage(
         }
 
         if (sheet.value > 0f || shown) {
-            // A pull down past the end of the history moves the sheet down with the finger. Moves the list
-            // used for scrolling are consumed, so scrolling the history never moves the sheet; a history
-            // that all fits does not scroll, so every downward move of its drag counts.
+            // A pull down past the end of the history moves the sheet down with the finger. A list that
+            // scrolls takes the vertical drags itself and hands on only what it cannot use, past its end,
+            // through nested scrolling ([pull]); a history that all fits does not scroll, so its pull is
+            // read from the drag itself, as is a drag on empty space.
             var pulledPx by remember { mutableFloatStateOf(0f) }
+            val nestedPull = remember { HistorySheetNestedPull() }
+            val pull = remember {
+                object : NestedScrollConnection {
+                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                        // The sheet is part way down from a pull: an upward move pushes it back up first.
+                        val taken = nestedPull.onPreScroll(
+                            availableY = available.y,
+                            userInput = source == NestedScrollSource.UserInput,
+                            sheetProgress = fingerProgress,
+                        )
+                        if (taken == 0f) return Offset.Zero
+                        dragBy(-nestedPull.pulledDownPx)
+                        return Offset(0f, taken)
+                    }
+
+                    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                        // Pulled down past the list's end: the leftover moves the sheet down.
+                        val wasPulling = nestedPull.pulling
+                        val taken = nestedPull.onPostScroll(
+                            availableY = available.y,
+                            userInput = source == NestedScrollSource.UserInput,
+                            sheetShown = currentShown || fingerProgress < 1f,
+                        )
+                        if (taken == 0f) return Offset.Zero
+                        if (!wasPulling) beginDrag()
+                        dragBy(-nestedPull.pulledDownPx)
+                        return Offset(0f, taken)
+                    }
+
+                    override suspend fun onPreFling(available: Velocity): Velocity {
+                        if (!nestedPull.pulling) return Velocity.Zero
+                        nestedPull.onScrollStopped()
+                        // The sheet settles from the fling; the list does not fling under it.
+                        endDrag(-available.y, cancelled = false)
+                        return available
+                    }
+
+                    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                        if (nestedPull.onScrollStopped()) endDrag(-available.y, cancelled = false)
+                        return Velocity.Zero
+                    }
+                }
+            }
             Box(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer {
                         translationY = (1f - sheet.value) * size.height
                     }
+                    .nestedScroll(pull)
                     .pointerInput(Unit) {
                         val tracker = VelocityTracker()
                         detectVerticalDragGestures(
