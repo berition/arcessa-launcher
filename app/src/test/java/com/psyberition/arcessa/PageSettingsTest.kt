@@ -201,7 +201,7 @@ class PageSettingsTest {
     @Test fun settingRowIdsOfTheMovedSettingsAreUnchanged() {
         assertEquals("dock_order", SettingId.DockOrder)
         assertEquals("exclude_favorites", SettingId.ExcludeFavorites)
-        assertEquals("home_mode", SettingId.HomeMode)
+        assertEquals("show_history_on_open", SettingId.ShowHistoryOnOpen)
         assertEquals("hidden_apps", SettingId.HiddenApps)
     }
 

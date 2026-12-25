@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * Data layer for the list of launchable apps. Uses [LauncherApps], which reports
@@ -93,7 +94,9 @@ class AppRepository(
     /** Whether this is a new install's first launch: read before anything is written (see [HomeModeMigration]). */
     private val newInstall: Boolean = run {
         val info = runCatching { appContext.packageManager.getPackageInfo(appContext.packageName, 0) }.getOrNull()
-        info != null && HomeModeMigration.isNewInstall(prefs.all.isEmpty(), info.firstInstallTime, info.lastUpdateTime)
+        // A start right after a factory reset is a new install too, even on a package that was updated (#200).
+        FactoryReset.consumeFreshStart(File(appContext.applicationInfo.dataDir)) ||
+            (info != null && HomeModeMigration.isNewInstall(prefs.all.isEmpty(), info.firstInstallTime, info.lastUpdateTime))
     }
 
     /** Selected icon pack package, or null for system icons. */
@@ -220,7 +223,30 @@ class AppRepository(
                 putBoolean(HomeModeMigration.PREF_MIGRATED, true)
             }.apply()
         }
-        return HomeMode.fromId(prefs.getString(PREF_HOME_MODE, null))
+        // Home is always the Grid home now (#200): a saved History or Minimal mode only decides the
+        // "Show history on open" toggle (see [migrateShowHistoryOnOpen]).
+        return HomeMode.Grid
+    }
+
+    /**
+     * "Show history on open" (#200). Decided once, after the home mode migration has saved the mode each
+     * install has, from that mode: History on, Grid and Minimal off, a new install off.
+     */
+    private val _showHistoryOnOpen = MutableStateFlow(migrateShowHistoryOnOpen())
+
+    private fun migrateShowHistoryOnOpen(): Boolean {
+        if (!prefs.contains(ShowHistoryOnOpen.PREF)) {
+            val on = ShowHistoryOnOpen.fromLegacy(prefs.getString(PREF_HOME_MODE, null), newInstall)
+            prefs.edit().putBoolean(ShowHistoryOnOpen.PREF, on).apply()
+        }
+        return prefs.getBoolean(ShowHistoryOnOpen.PREF, ShowHistoryOnOpen.DEFAULT)
+    }
+
+    val showHistoryOnOpen: StateFlow<Boolean> = _showHistoryOnOpen.asStateFlow()
+
+    fun setShowHistoryOnOpen(on: Boolean) {
+        _showHistoryOnOpen.value = on
+        prefs.edit().putBoolean(ShowHistoryOnOpen.PREF, on).apply()
     }
 
     /** Whether a new install's first Grid page still has to be seeded. */

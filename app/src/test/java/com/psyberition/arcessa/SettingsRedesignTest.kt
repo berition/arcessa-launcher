@@ -30,7 +30,7 @@ class SettingsRedesignTest {
         assertEquals(listOf("Surface style", "Border", "Wallpaper", "Lefty Mode", "Force portrait", "Hidden apps"), titles(SettingsCategory.General))
         assertEquals(listOf("Surface style", "Border", "Name tags", "Icon pack", "Icon shape", "Force shape"), titles(SettingsCategory.Cards))
         assertEquals(
-            listOf("Surface style", "Border", "Home mode", "Grid size", "Name tags"),
+            listOf("Surface style", "Border", "Show history on open", "Grid size", "Name tags"),
             titles(SettingsCategory.Home),
         )
         assertEquals(

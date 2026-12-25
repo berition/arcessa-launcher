@@ -74,6 +74,34 @@ object HomeSeed {
 }
 
 /**
+ * "Show history on open" (Settings > Home, #200) replaces the Home mode setting. Home is always the Grid
+ * home; when this is on, opening Home or coming back to it starts with the history sheet open over the
+ * grid, and it can still be swiped down to reach the grid (and swiped up again later).
+ *
+ * Default off for a new install. An existing install that was on History mode (saved "off", or never
+ * chosen, which was the History page) gets it on; Grid and Minimal get it off.
+ */
+object ShowHistoryOnOpen {
+    const val PREF = "show_history_on_open"
+
+    /** New installs start with the history closed. */
+    const val DEFAULT = false
+
+    /**
+     * The toggle an install gets from its Home mode when the toggle was never saved.
+     * [savedHomeMode]: the saved home_mode id (current or legacy), null when never chosen.
+     * [newInstall]: nothing was stored before this launch and the app was never updated.
+     */
+    fun fromLegacy(savedHomeMode: String?, newInstall: Boolean): Boolean = when {
+        savedHomeMode != null -> HomeMode.fromId(savedHomeMode) == HomeMode.History
+        else -> !newInstall
+    }
+
+    /** The history is open when Home opens exactly when the toggle is on. */
+    fun revealedOnOpen(showHistoryOnOpen: Boolean): Boolean = showHistoryOnOpen
+}
+
+/**
  * The geometry of the free-arranged home page: an ordered list of items laid on a snapping grid.
  * The order follows [HandOrder]: slot 0 sits in the bottom corner on the thumb's side (bottom-right
  * for right-handed, bottom-left for left-handed); slots fill the bottom row away from the thumb, then the row above. So

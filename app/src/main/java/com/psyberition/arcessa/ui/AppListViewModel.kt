@@ -471,6 +471,10 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     val homeMode: StateFlow<HomeMode> = repository.homeMode
     fun setHomeMode(mode: HomeMode) = repository.setHomeMode(mode)
 
+    /** "Show history on open" (#200): Home opens with the history sheet showing over the Grid home. */
+    val showHistoryOnOpen: StateFlow<Boolean> = repository.showHistoryOnOpen
+    fun setShowHistoryOnOpen(on: Boolean) = repository.setShowHistoryOnOpen(on)
+
     /** The stored home page keys, per page in slot order (hidden apps included). */
     val homeKeys: StateFlow<HomePages> = homeStore.entries
 

@@ -75,6 +75,7 @@ import com.psyberition.arcessa.data.HomeLayout
 import com.psyberition.arcessa.data.HomeMode
 import com.psyberition.arcessa.data.MinimalHome
 import com.psyberition.arcessa.data.SearchApp
+import com.psyberition.arcessa.data.ShowHistoryOnOpen
 import com.psyberition.arcessa.data.SearchButtonTap
 import com.psyberition.arcessa.data.searchButtonTap
 import com.psyberition.arcessa.data.searchAppQuery
@@ -175,12 +176,16 @@ fun HistoryScreen(
     // Minimal home mode: the history is out of sight until a swipe up (or Show history) or until the
     // search bar has the focus (also what brings the history up over the Free arrange home page).
     // Coming back to the launcher closes it again, in every mode.
-    var historyRevealed by remember { mutableStateOf(false) }
+    // "Show history on open" (#200): Home opens with the history sheet showing over the Grid home.
+    val showHistoryOnOpen by viewModel.showHistoryOnOpen.collectAsState()
+    val showHistoryOnOpenNow by rememberUpdatedState(showHistoryOnOpen)
+    // Coming back to Home (from the drawer, Settings or another page) starts Home as it opens.
+    var historyRevealed by remember { mutableStateOf(ShowHistoryOnOpen.revealedOnOpen(showHistoryOnOpen)) }
     var searchFocused by remember { mutableStateOf(false) }
     // Whether hiding the history animates: not when it is reset while the launcher is out of sight.
     var animateHistoryHide by remember { mutableStateOf(true) }
     LaunchedEffect(resetTick) {
-        historyRevealed = false
+        historyRevealed = ShowHistoryOnOpen.revealedOnOpen(showHistoryOnOpenNow)
         focusManager.clearFocus(force = true)
         // Back on screen, already reset: later hides animate again.
         animateHistoryHide = true
@@ -191,7 +196,8 @@ fun HistoryScreen(
         stopResets?.register(this) {
             val reset = MinimalHome.onStop
             animateHistoryHide = reset.animateHide
-            historyRevealed = reset.revealed
+            // Out of sight, Home goes back to how it opens: history closed, or open with "Show history on open".
+            historyRevealed = ShowHistoryOnOpen.revealedOnOpen(showHistoryOnOpenNow)
             searchFocused = reset.searchFocused
             focusManager.clearFocus(force = true)
             keyboard?.hide()

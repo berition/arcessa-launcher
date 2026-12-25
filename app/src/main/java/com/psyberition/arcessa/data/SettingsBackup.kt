@@ -51,7 +51,7 @@ object SettingsBackup {
             "search_shortcuts", "search_device_settings", "favorites_logical_order", "favorites_slots_migrated",
             "home_mode_migrated", "home_seed_pending", "home_cells_migrated", "grid_size_migrated",
             "grid_hidden_migrated", "name_tags_default", "name_tags_auto_migrated", "search_music_migration_073",
-            "tutorial_seen_basics", "tutorial_seen_tag_editor",
+            "tutorial_seen_basics", "tutorial_seen_tag_editor", ShowHistoryOnOpen.PREF,
         )
         keys(Kind.I, "dock_rows", SurfaceStyle.PREF_CUSTOM_COLOR, "card_custom_color")
         for (surface in GRID_SURFACES) {
@@ -264,6 +264,12 @@ object SettingsBackup {
                 val keptHidden = (current[key] as? Value.S)?.let { AppVisibility.decode(it.v) }.orEmpty() intersect hidden
                 Value.S(AppVisibility.encode(AppVisibility.decode(value.v) - hidden + keptHidden))
             } else if (file == MAIN) keepHidden(key, current[key], value, hidden, concealedPackages) else value
+        }
+        // A backup from before "Show history on open" (#200) carries the old Home mode instead: History
+        // ("off") restores the toggle on, Grid ("free_arrange") and Minimal ("minimal") restore it off.
+        if (file == MAIN && ShowHistoryOnOpen.PREF !in incoming) {
+            val mode = incoming[AppRepository.PREF_HOME_MODE] as? Value.S
+            if (mode != null) out[ShowHistoryOnOpen.PREF] = Value.B(ShowHistoryOnOpen.fromLegacy(mode.v, newInstall = false))
         }
         if (file != MAIN || out[SurfaceStyle.PREF_BORDER] is Value.B) return out
         // No Border in the file (or not a yes/no). If the file brings its own Surface style, settle Border from

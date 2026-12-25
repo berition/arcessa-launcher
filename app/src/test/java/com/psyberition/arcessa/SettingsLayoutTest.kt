@@ -4,6 +4,7 @@ import com.psyberition.arcessa.data.IconStyle
 import com.psyberition.arcessa.ui.AppInfo
 import com.psyberition.arcessa.ui.SettingId
 import com.psyberition.arcessa.ui.SettingKind
+import com.psyberition.arcessa.data.SettingsCategory
 import com.psyberition.arcessa.ui.buildSettingEntries
 import com.psyberition.arcessa.ui.filterSettings
 import com.psyberition.arcessa.ui.infoButtonOnLeft
@@ -47,10 +48,16 @@ class SettingsLayoutTest {
 
 
 
-    @Test fun homeModeHelpNamesMinimalHistoryAndGrid() {
-        val help = entries().first { it.id == SettingId.HomeMode }.description.orEmpty()
-        for (label in listOf("Minimal", "History", "Grid")) assertTrue(label, help.contains(label))
-        assertFalse(help.contains("Free arrange"))
-        assertFalse(help.contains("Off "))
+    @Test fun showHistoryOnOpenReplacesHomeMode() {
+        // #200: the Home mode choice is gone; a toggle takes its place in the Home category.
+        assertTrue(entries().none { it.id == "home_mode" })
+        val row = entries().first { it.id == SettingId.ShowHistoryOnOpen }
+        assertEquals("Show history on open", row.title)
+        assertEquals(SettingKind.Toggle, row.kind)
+        assertEquals(SettingsCategory.Home, row.category)
+        assertFalse(row.checked)
+        val help = row.description.orEmpty()
+        assertTrue(help.contains("history"))
+        assertTrue(help.contains("History mode"))
     }
 }
