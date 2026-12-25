@@ -389,18 +389,27 @@ fun HistoryScreen(
 
         // The Grid home's page dots, in the strip between the dock and the search bar, while the Grid home shows (#149).
         val gridHomeShown = freeArrange && ((!(searching || historyOverHome)) || draggingIn)
+        // Minimal home: the grabber pill shows while its history is hidden, now as the indicator (#167).
+        val minimalGrabberShown = homeMode == HomeMode.Minimal && !searching &&
+            !MinimalHome.historyShown(historyRevealed, searchFocused)
         val homePageCount = homePages.size.coerceAtLeast(1)
+        val primaryHomePage = HomeLayout.landingPage(homeKeys).coerceIn(0, homePageCount - 1)
         val homeDotsScope = rememberCoroutineScope()
         ListPageFrame(
             searchBarHeight = searchBarHeight,
             dockHeight = homeDockHeight,
-            pageIndicator = if (gridHomeShown && homePageCount > 1) ({
+            pageIndicator = if (unifiedIndicatorShown(gridHomeShown, minimalGrabberShown)) ({
                 HomePageDots(
-                    count = homePageCount,
-                    current = homePagerState.currentPage,
+                    count = if (gridHomeShown) homePageCount else 1,
+                    current = if (gridHomeShown) homePagerState.currentPage else 0,
                     leftHanded = leftHanded,
                     onGo = { page -> homeDotsScope.launch { homePagerState.animateScrollToPage(page) } },
-                    onMenu = homePagesActions.onPageMenu,
+                    onMenu = if (gridHomeShown) homePagesActions.onPageMenu else ({ _ -> overlay = Overlay.HistoryHomeMenu }),
+                    primary = if (gridHomeShown) primaryHomePage else 0,
+                    onShowHistory = {
+                        animateHistoryHide = true
+                        historyRevealed = true
+                    },
                 )
             }) else null,
             dock = {

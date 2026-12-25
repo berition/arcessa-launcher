@@ -6,27 +6,18 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -107,7 +98,6 @@ fun MinimalHomePage(
                     },
             ) {
                 underlay()
-                HistoryHandle(contentPadding)
             }
         } else if (!shown) {
             Box(
@@ -131,9 +121,7 @@ fun MinimalHomePage(
                         onClick(label = MinimalHome.SHOW_ACTION) { currentShow(); true }
                         customActions = listOf(CustomAccessibilityAction(MinimalHome.SHOW_ACTION) { currentShow(); true })
                     },
-            ) {
-                HistoryHandle(contentPadding)
-            }
+            ) {}
         }
         AnimatedVisibility(
             visible = shown,
@@ -190,18 +178,4 @@ fun MinimalHomePage(
             ) { history() }
         }
     }
-}
-
-/** A quiet handle just above the dock: there is something up here. */
-@Composable
-private fun BoxScope.HistoryHandle(contentPadding: PaddingValues) {
-    Box(
-        Modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = contentPadding.calculateBottomPadding() + 10.dp)
-            .width(36.dp)
-            .height(4.dp)
-            .clip(RoundedCornerShape(2.dp))
-            .background(Color.White.copy(alpha = 0.4f)),
-    )
 }

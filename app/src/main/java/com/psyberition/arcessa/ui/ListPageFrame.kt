@@ -38,6 +38,21 @@ internal fun pageIndicatorGap(hasDock: Boolean, dockGap: Dp = DockGap): Dp =
  */
 internal fun pageIndicatorOnLeft(leftHanded: Boolean): Boolean = leftHanded
 
+/**
+ * How far the page indicators sit in from the screen edge: the search bar's side margin plus the drawer
+ * button's outer corner radius, so the first mark almost lines up with the end of that rounding (#167).
+ */
+internal val PageIndicatorSideIndent = SearchBarSideMargin + CardCornerRadius
+
+/** Home page dots sit in an 18 dp hit box around a 6 dp dot. */
+internal val HomePageDotHit = 18.dp
+internal val HomePageDotSize = 6.dp
+
+/** Row padding that puts the visible edge of the mark nearest the thumb at [PageIndicatorSideIndent]. */
+internal fun indicatorSidePadding(thumbSideIsPill: Boolean): Dp =
+    if (thumbSideIsPill) PageIndicatorSideIndent
+    else PageIndicatorSideIndent - (HomePageDotHit - HomePageDotSize) / 2
+
 /** From the screen bottom to the top of the search pill (and the dock above it): the grid's bottom padding. */
 internal fun searchAreaHeight(bottomInset: Dp, searchBarHeight: Dp, dockSpace: Dp): Dp =
     bottomInset + SearchBarBottomMargin + searchBarHeight + dockSpace + CardSpacing * 2

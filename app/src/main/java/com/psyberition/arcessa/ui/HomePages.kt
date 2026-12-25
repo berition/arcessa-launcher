@@ -2,6 +2,8 @@ package com.psyberition.arcessa.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -31,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -44,6 +49,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.psyberition.arcessa.data.HomeLayout
+import com.psyberition.arcessa.data.MinimalHome
+import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -239,9 +246,13 @@ private suspend fun showPage(pagerState: PagerState, page: Int) {
 }
 
 /**
- * The page dots, in the gap between the dock and the search bar on the thumb's side: the current page is the bright one.
- * Tapping a dot goes to its page and holding one opens that page's menu; screen readers hear
- * "Page 2 of 3" and get the same through their actions.
+ * The unified page indicator (#167), in the gap between the dock and the search bar on the thumb's side: the
+ * primary homepage ([primary]) is the wider grabber pill, in place of a dot, and the other pages are dots beside
+ * it, in page order. The current page is the bright one. Tapping a dot goes to its page and holding one opens
+ * that page's menu. The pill is also the history grabber: swiping or dragging it up brings up the history, and so
+ * does tapping it while the primary homepage is showing; from another page, a tap goes to the primary homepage.
+ * Holding the pill opens the primary homepage's menu. Screen readers hear "Page 2 of 3" and get the same
+ * through their actions, plus Show history on the pill.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -252,40 +263,131 @@ internal fun HomePageDots(
     onGo: (Int) -> Unit,
     onMenu: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    primary: Int = 0,
+    onShowHistory: () -> Unit = {},
 ) {
+    val items = unifiedIndicatorItems(count, primary, current)
+    val thumbIsPill = thumbSideItem(items, leftHanded)?.mark == IndicatorMark.Pill
     Row(
         modifier
             .fillMaxWidth()
             .height(HomePageDotsHeight)
-            .padding(horizontal = SearchBarSideMargin + 8.dp),
+            .padding(horizontal = indicatorSidePadding(thumbIsPill)),
         horizontalArrangement = if (pageIndicatorOnLeft(leftHanded)) Arrangement.Start else Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (page in 0 until count) {
-            val selected = page == current
-            Box(
-                Modifier
-                    .width(18.dp)
-                    .height(HomePageDotsHeight)
-                    .combinedClickable(onClick = { onGo(page) }, onLongClick = { onMenu(page) })
-                    .semantics {
-                        contentDescription = "Page ${page + 1} of $count"
-                        stateDescription = if (selected) "Current page" else ""
-                        this.selected = selected
-                        role = Role.Tab
-                        onClick("Go to page") { onGo(page); true }
-                        onLongClick("Page options") { onMenu(page); true }
-                        customActions = listOf(CustomAccessibilityAction("Page options") { onMenu(page); true })
+        for (item in items) {
+            val page = item.page
+            val selected = item.active
+            val pages = items.size
+            if (item.mark == IndicatorMark.Pill) {
+                GrabberPill(
+                    selected = selected,
+                    description = if (pages > 1) "Page ${page + 1} of $pages, home page" else "Home page",
+                    onTap = {
+                        when (grabberTap(current, page)) {
+                            GrabberTap.GoToPrimary -> onGo(page)
+                            GrabberTap.ShowHistory -> onShowHistory()
+                        }
                     },
-                contentAlignment = Alignment.Center,
-            ) {
+                    onShowHistory = onShowHistory,
+                    onMenu = { onMenu(page) },
+                )
+            } else {
                 Box(
                     Modifier
-                        .size(if (selected) 7.dp else 6.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = if (selected) 1f else 0.45f)),
-                )
+                        .width(HomePageDotHit)
+                        .height(HomePageDotsHeight)
+                        .combinedClickable(onClick = { onGo(page) }, onLongClick = { onMenu(page) })
+                        .semantics {
+                            contentDescription = "Page ${page + 1} of $pages"
+                            stateDescription = if (selected) "Current page" else ""
+                            this.selected = selected
+                            role = Role.Tab
+                            onClick("Go to page") { onGo(page); true }
+                            onLongClick("Page options") { onMenu(page); true }
+                            customActions = listOf(CustomAccessibilityAction("Page options") { onMenu(page); true })
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(if (selected) 7.dp else HomePageDotSize)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = if (selected) 1f else 0.45f)),
+                    )
+                }
             }
         }
+    }
+}
+
+/**
+ * The grabber pill: the history panel's old pill (36 x 4 dp), now also the primary homepage's mark. A gap of
+ * 6 dp on each side keeps the space to a neighbouring dot the same as between two dots.
+ */
+@Composable
+private fun GrabberPill(
+    selected: Boolean,
+    description: String,
+    onTap: () -> Unit,
+    onShowHistory: () -> Unit,
+    onMenu: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val tap by rememberUpdatedState(onTap)
+    val show by rememberUpdatedState(onShowHistory)
+    val menu by rememberUpdatedState(onMenu)
+    Box(
+        Modifier
+            .padding(horizontal = (HomePageDotHit - HomePageDotSize) / 2)
+            .width(GRABBER_PILL_WIDTH_DP.dp)
+            .height(HomePageDotsHeight)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    var total = 0f
+                    var last = down.position
+                    val longPress = viewConfiguration.longPressTimeoutMillis
+                    val slop = viewConfiguration.touchSlop
+                    val startTime = down.uptimeMillis
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        total += change.position.y - last.y
+                        last = change.position
+                        if (!change.pressed) {
+                            val dragged = abs(total) > slop
+                            when {
+                                dragged && grabberDragReveals(total / density.density) -> show()
+                                !dragged && change.uptimeMillis - startTime >= longPress -> menu()
+                                !dragged -> tap()
+                            }
+                            break
+                        }
+                    }
+                }
+            }
+            .semantics {
+                contentDescription = description
+                stateDescription = if (selected) "Current page" else ""
+                this.selected = selected
+                role = Role.Tab
+                onClick("Go to home page or show history") { tap(); true }
+                onLongClick("Page options") { menu(); true }
+                customActions = listOf(
+                    CustomAccessibilityAction(MinimalHome.SHOW_ACTION) { show(); true },
+                    CustomAccessibilityAction("Page options") { menu(); true },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .width(GRABBER_PILL_WIDTH_DP.dp)
+                .height(GRABBER_PILL_HEIGHT_DP.dp)
+                .clip(RoundedCornerShape((GRABBER_PILL_HEIGHT_DP / 2).dp))
+                .background(Color.White.copy(alpha = if (selected) 1f else 0.45f)),
+        )
     }
 }
