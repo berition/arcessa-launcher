@@ -785,6 +785,11 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
         requestHomePage((page - 1).coerceAtLeast(0))
     }
 
+    /** Marks home page [page] as the favorite (primary) homepage, the one returning to the launcher lands on (#168). */
+    fun setHomeLandingPage(page: Int) {
+        homeStore.change { com.psyberition.arcessa.data.PageManager.setPrimary(it, page) }
+    }
+
     /** Moves home page [from] to position [to], and the pager with it. */
     fun moveHomePage(from: Int, to: Int) {
         val target = to.coerceIn(0, homePageCount() - 1)

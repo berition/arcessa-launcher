@@ -78,6 +78,9 @@ sealed interface Overlay {
     /** The menu of free-arranged home page [page]: add, move or remove pages. */
     data class HomePageMenu(val page: Int) : Overlay
 
+    /** The zoomed-out Page Manager (#168). */
+    data object PageManager : Overlay
+
     /** The menu of placed widget [widgetId] (#139). */
     data class WidgetMenu(val widgetId: Int) : Overlay
 
@@ -122,7 +125,9 @@ fun HomeOverlays(
             overlay.page, vm, dismiss,
             onFolder = { dismiss(); vm.openFolder(it) },
             onWallpaper = { setOverlay(Overlay.WallpaperMenu) },
+            onPageManager = { setOverlay(Overlay.PageManager) },
         )
+        Overlay.PageManager -> PageManagerDialog(vm, dismiss)
         is Overlay.WidgetMenu -> {
             val widgets by vm.homeWidgets.collectAsState()
             val widget = widgets.firstOrNull { it.id == overlay.widgetId }
@@ -555,11 +560,11 @@ private fun SearchAppMenuDialog(
 }
 
 /**
- * The menu of home page [page] (press and hold an empty spot or its dot): add a page after it, move
- * it left or right, or remove it (with Undo when it held anything). Pages run left to right in either hand.
+ * The menu of home page [page] (press and hold an empty spot or its dot): add a widget, wallpaper, a new
+ * folder, or the Page Manager, which adds, reorders, removes and marks the homepage (#168).
  */
 @Composable
-private fun HomePageMenuDialog(page: Int, vm: AppListViewModel, dismiss: () -> Unit, onFolder: (String) -> Unit, onWallpaper: () -> Unit) {
+private fun HomePageMenuDialog(page: Int, vm: AppListViewModel, dismiss: () -> Unit, onFolder: (String) -> Unit, onWallpaper: () -> Unit, onPageManager: () -> Unit) {
     val homeKeys by vm.homeKeys.collectAsState()
     val count = homeKeys.size.coerceAtLeast(1)
     if (page !in 0 until count) {
@@ -579,34 +584,7 @@ private fun HomePageMenuDialog(page: Int, vm: AppListViewModel, dismiss: () -> U
                 val tag = vm.createFolder(page)
                 if (tag != null) onFolder(tag) else dismiss()
             }
-            if (count < com.psyberition.arcessa.data.HomeLayout.MAX_PAGES) {
-                // The new page goes on the side farther from the active hand (#147).
-                val leftHanded = LocalHandedness.current == Handedness.Left
-                ActionRow(R.drawable.ic_add, if (leftHanded) "Add a page after this one" else "Add a page before this one") {
-                    vm.addHomePage(com.psyberition.arcessa.data.HomeLayout.newPageAt(page, leftHanded), kept = true)
-                        ?.let(vm::requestHomePage)
-                    dismiss()
-                }
-            }
-            if (page > 0) {
-                ActionRow(R.drawable.ic_arrow_left, "Move page left") {
-                    vm.moveHomePage(page, page - 1)
-                    dismiss()
-                }
-            }
-            if (page < count - 1) {
-                ActionRow(R.drawable.ic_arrow_right, "Move page right") {
-                    vm.moveHomePage(page, page + 1)
-                    dismiss()
-                }
-            }
-            if (count > 1) {
-                val held = com.psyberition.arcessa.data.HomeLayout.slotsOf(homeKeys[page]).size
-                ActionRow(R.drawable.ic_delete, if (held == 0) "Remove page" else "Remove page and the $held on it") {
-                    vm.removeHomePage(page)
-                    dismiss()
-                }
-            }
+            ActionRow(R.drawable.ic_home, "Page manager") { onPageManager() }
         }
     }
 }
