@@ -768,6 +768,7 @@ class MainActivity : FragmentActivity() {
                         searchBarHeight = barHeight,
                         onBack = { page = Page.Home },
                         homeDrag = homeDrag,
+                        leaving = page != Page.Drawer,
                         onOpenSettings = {
                             focusManager.clearFocus(force = true)
                             keyboard?.hide()
