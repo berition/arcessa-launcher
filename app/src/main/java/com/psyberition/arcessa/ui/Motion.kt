@@ -77,6 +77,12 @@ object Motion {
     /** Widget resize handles springing in, and growing or stepping back while one is dragged (#146). */
     val ResizePop: FiniteAnimationSpec<Float> = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)
 
+    /**
+     * Widget resize handles grabbed, snapping to a cell and let go (#165): the same medium bounce as [ResizePop],
+     * kept separate so the handle bounce can be tuned on its own.
+     */
+    val ResizeHandleSpring: FiniteAnimationSpec<Float> = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)
+
     /** Cards arriving when a page opens. */
     val Enter: FiniteAnimationSpec<Float> = spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)
 

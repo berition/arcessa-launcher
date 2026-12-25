@@ -21,6 +21,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -595,8 +596,12 @@ private fun MissingWidget(onMenu: () -> Unit) {
  * The resize handles of a widget covering [rect]: one in the middle of each edge it can move ([limits]),
  * dragged by whole cells. While a handle is dragged each new size is reported to [onPreview], so the widget
  * takes it live (#146); letting go asks [onCommit], a cancelled drag goes back to [rect].
- * The handles spring in when resizing starts, the dragged one grows and takes the accent colour, and the
- * others step back a little; letting go springs it back.
+ * The handles spring in when resizing starts, the dragged one grows into a short pill along its edge and
+ * takes the accent colour, and the others step back a little; letting go springs it back (#146).
+ * Grabbing a handle also dips it for a moment before it springs up, each snap to a new cell size gives the
+ * dragged handle a small pulse along the drag, and letting go squashes it briefly before it settles, so
+ * grabbing, snapping and releasing each have their own small bounce (#165). None of this plays when the
+ * system has removed animations.
  */
 @Composable
 private fun ResizeFrame(
@@ -620,6 +625,7 @@ private fun ResizeFrame(
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, Motion.ResizePop) }
     val accent = MaterialTheme.colorScheme.primary
+    val motionOn = animationsEnabled
     val p = preview
     Box(
         Modifier
@@ -646,24 +652,62 @@ private fun ResizeFrame(
             else -> top(p) + p.rowSpan * cellH / 2
         }
         val active = activeEdge == edge
-        val grow by animateFloatAsState(
-            targetValue = when {
-                active -> 1.45f
-                activeEdge != null -> 0.8f
-                else -> 1f
-            },
-            animationSpec = Motion.ResizePop,
-            label = "resizeHandle",
-        )
+        val target = ResizeHandleMotion.target(edge, activeEdge)
+        // Grab and release: a spring that overshoots a little and settles (#165).
+        val handleSpec = if (motionOn) Motion.ResizeHandleSpring else snap()
+        val along by animateFloatAsState(target.along, animationSpec = handleSpec, label = "resizeHandleAlong")
+        val across by animateFloatAsState(target.across, animationSpec = handleSpec, label = "resizeHandleAcross")
+        // Grab dip: the handle presses in for a moment when it is grabbed, then springs up to its grabbed size.
+        val grabDip = remember { Animatable(0f) }
+        LaunchedEffect(active) {
+            if (active && motionOn) {
+                grabDip.snapTo(1f)
+                grabDip.animateTo(0f, Motion.ResizeHandleSpring)
+            } else {
+                grabDip.snapTo(0f)
+            }
+        }
+        // Snap pulse: each time the previewed size steps to another cell, the dragged handle pulses along the drag.
+        val snapPulse = remember { Animatable(0f) }
+        var pulsedPreview by remember { mutableStateOf(p) }
+        LaunchedEffect(p) {
+            val stepped = p != pulsedPreview
+            pulsedPreview = p
+            if (stepped && active && motionOn) {
+                snapPulse.snapTo(1f)
+                snapPulse.animateTo(0f, Motion.ResizeHandleSpring)
+            }
+        }
+        // Release squash: letting go (or a cancelled drag) squashes the handle briefly before it settles at rest.
+        val releaseSquash = remember { Animatable(0f) }
+        var wasActive by remember { mutableStateOf(false) }
+        LaunchedEffect(active) {
+            val released = wasActive && !active
+            wasActive = active
+            if (released && motionOn) {
+                releaseSquash.snapTo(1f)
+                releaseSquash.animateTo(0f, Motion.ResizeHandleSpring)
+            } else if (active) {
+                releaseSquash.snapTo(0f)
+            }
+        }
         val tint by animateColorAsState(if (active) accent else Color.White, label = "resizeHandleTint")
         Box(
             Modifier
                 .offset { IntOffset((cx - half).roundToInt(), (cy - half).roundToInt()) }
                 .size(HandleSize)
                 .graphicsLayer {
-                    val s = grow * (0.4f + 0.6f * appear.value)
-                    scaleX = s
-                    scaleY = s
+                    val shape = ResizeHandleMotion.drawn(
+                        edge = edge,
+                        along = along,
+                        across = across,
+                        appear = appear.value,
+                        grabDip = grabDip.value,
+                        snapPulse = if (active) snapPulse.value else 0f,
+                        releaseSquash = releaseSquash.value,
+                    )
+                    scaleX = shape.scaleX
+                    scaleY = shape.scaleY
                     alpha = appear.value.coerceIn(0f, 1f) * if (activeEdge != null && !active) 0.6f else 1f
                 }
                 .background(tint, CircleShape)
@@ -695,6 +739,69 @@ private fun ResizeFrame(
                     }
                 },
         )
+    }
+}
+
+
+/** The resting or grabbed shape of one resize handle, as scales along its edge and across it (along the drag). */
+internal data class ResizeHandleTarget(val along: Float, val across: Float)
+
+/** The scales a resize handle is drawn with, on the screen's x and y axes. */
+internal data class ResizeHandleScale(val scaleX: Float, val scaleY: Float)
+
+/**
+ * How the widget resize handles change shape while resizing (#165): the grabbed handle becomes a short pill
+ * along its edge, dips when grabbed, pulses along the drag on each cell snap, and squashes when let go.
+ * Pure, so the shapes and the state changes are unit tested.
+ */
+internal object ResizeHandleMotion {
+    /** The grabbed handle, along its edge and across it. */
+    const val GRABBED_ALONG = 1.6f
+    const val GRABBED_ACROSS = 1.3f
+
+    /** The handles that are not being dragged, while another one is. */
+    const val STEPPED_BACK = 0.8f
+
+    /** How far the grab dip shrinks the grabbed handle, as a fraction of its size. */
+    const val GRAB_DIP = 0.22f
+
+    /** How far a cell snap stretches the dragged handle along the drag, as a fraction of its size. */
+    const val SNAP_PULSE = 0.2f
+
+    /** How far letting go squashes the handle, as a fraction of its size. */
+    const val RELEASE_SQUASH = 0.16f
+
+    /** Left and right edges (0, 1) run vertically; top and bottom edges (2, 3) run horizontally. */
+    fun verticalEdge(edge: Int): Boolean = edge < 2
+
+    /** The shape handle [edge] settles at while [activeEdge] (if any) is being dragged. */
+    fun target(edge: Int, activeEdge: Int?): ResizeHandleTarget = when {
+        activeEdge == edge -> ResizeHandleTarget(GRABBED_ALONG, GRABBED_ACROSS)
+        activeEdge != null -> ResizeHandleTarget(STEPPED_BACK, STEPPED_BACK)
+        else -> ResizeHandleTarget(1f, 1f)
+    }
+
+    /**
+     * The drawn scales of handle [edge]: its current [along] and [across] scales, the appear progress
+     * (0 to 1, starting at 40% size like #146), and the current grab dip, snap pulse and release squash
+     * (each 1 at its peak, 0 at rest).
+     */
+    fun drawn(
+        edge: Int,
+        along: Float,
+        across: Float,
+        appear: Float,
+        grabDip: Float,
+        snapPulse: Float,
+        releaseSquash: Float,
+    ): ResizeHandleScale {
+        val appearScale = 0.4f + 0.6f * appear
+        val dip = 1f - GRAB_DIP * grabDip.coerceIn(0f, 1f)
+        val squash = 1f - RELEASE_SQUASH * releaseSquash.coerceIn(0f, 1f)
+        val pulse = SNAP_PULSE * snapPulse.coerceIn(0f, 1f)
+        val a = along * appearScale * dip * squash
+        val c = across * appearScale * dip * squash * (1f + pulse)
+        return if (verticalEdge(edge)) ResizeHandleScale(scaleX = c, scaleY = a) else ResizeHandleScale(scaleX = a, scaleY = c)
     }
 }
 
