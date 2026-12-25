@@ -93,12 +93,55 @@ object GridSize {
     fun columnsKey(surface: GridSurface): String = "grid_columns_" + surface.id
     fun labelsKey(surface: GridSurface): String = "grid_labels_" + surface.id
 
-    /** The most columns a surface may have on a screen whose smallest width is [smallestWidthDp] (rotation does not change it). */
-    fun maxColumns(smallestWidthDp: Int): Int = when {
-        smallestWidthDp >= LARGE_TABLET_MIN_WIDTH_DP -> LARGE_TABLET_MAX_COLUMNS
-        smallestWidthDp >= TABLET_MIN_WIDTH_DP -> TABLET_MAX_COLUMNS
-        else -> PHONE_MAX_COLUMNS
+    /**
+     * The narrowest cell (dp) the column maximum plans for (#166): a small icon with its padding. Chosen
+     * column counts shrink the icons to fit their cells, so this is below the natural cell width.
+     */
+    const val MIN_COLUMN_CELL_DP = 52
+
+    /**
+     * The most columns a surface may have on a screen whose smallest width is [smallestWidthDp] (rotation
+     * does not change it). The old form-factor limits (6 on phones, 8 from 600 dp, 10 from 840 dp) are the
+     * floor; wider screens get one column per [MIN_COLUMN_CELL_DP] of width, so large and high-resolution
+     * phones and tablets can use their width (#166).
+     */
+    fun maxColumns(smallestWidthDp: Int): Int {
+        val floor = when {
+            smallestWidthDp >= LARGE_TABLET_MIN_WIDTH_DP -> LARGE_TABLET_MAX_COLUMNS
+            smallestWidthDp >= TABLET_MIN_WIDTH_DP -> TABLET_MAX_COLUMNS
+            else -> PHONE_MAX_COLUMNS
+        }
+        return maxOf(floor, smallestWidthDp / MIN_COLUMN_CELL_DP)
     }
+
+    /**
+     * The most rows the Grid home's size picker offers on a screen [screenHeightDp] tall (#166): at least
+     * [MAX_HOME_ROWS], and on taller screens one row per [MIN_COLUMN_CELL_DP] of height. Never below what
+     * Auto rows fit ([autoRows]) or a saved choice ([savedRows]), so neither is cut off.
+     */
+    fun maxHomeRows(screenHeightDp: Int, autoRows: Int? = null, savedRows: Int? = null): Int =
+        maxOf(MAX_HOME_ROWS, screenHeightDp / MIN_COLUMN_CELL_DP, autoRows ?: 0, savedRows ?: 0)
+
+    /**
+     * The rows Auto gives the Grid home in a grid area [gridWidthDp] x [gridHeightDp] (dp), worked out as
+     * the home grid does it: the columns drawn ([fixedColumns], or Auto's fit for the width), the icon size
+     * those columns give icons of [iconDp], the natural row height (the icon plus room for a name tag when
+     * [labels] show beside it), and as many whole rows of that height as fit. At least 1.
+     */
+    fun homeAutoRows(gridWidthDp: Float, gridHeightDp: Float, fixedColumns: Int?, iconDp: Float, labels: Boolean): Int {
+        val columns = fixedColumns?.coerceAtLeast(1)
+            ?: HomeGrid.columns(gridWidthDp, HomeGrid.minCellWidth(iconDp), HOME_SIDE_MARGIN_DP)
+        val shownLabels = NameTags.visible(labels, columns)
+        val tileIcon = HomeGrid.iconSize(iconDp, gridWidthDp, columns, HOME_SIDE_MARGIN_DP, HOME_TILE_INSET_DP)
+        val naturalCellHeight = tileIcon + if (shownLabels) 18f else 12f
+        return HomeGrid.rows(gridHeightDp, naturalCellHeight).coerceAtLeast(1)
+    }
+
+    /** The Grid home's side margins (SearchBarSideMargin). */
+    private const val HOME_SIDE_MARGIN_DP = 12f
+
+    /** A home tile's side padding (4 dp) plus half the card gap (3 dp), as the home grid insets its icons. */
+    private const val HOME_TILE_INSET_DP = 7f
 
     /** [columns] within 1 and [maxColumns]; null (Auto) stays null. */
     fun clamp(columns: Int?, smallestWidthDp: Int): Int? = columns?.coerceIn(1, maxColumns(smallestWidthDp))

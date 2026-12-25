@@ -312,6 +312,7 @@ fun HistoryScreen(
             onRemove = viewModel::removeFromHome,
             onLongClick = { overlay = Overlay.Menu(it, MenuSource.Home) },
             onCapacity = viewModel::reportHomeCapacity,
+            onGridArea = viewModel::reportHomeGridArea,
             onUndo = viewModel::undoHomeRemoval,
             onDismissRemoval = viewModel::dismissHomeRemoval,
             onDropIntoFolder = { item, folder -> (item as? AppItem)?.let { viewModel.addToFolder(folder.tag, it.app) } },
