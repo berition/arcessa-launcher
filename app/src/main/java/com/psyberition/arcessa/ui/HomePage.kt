@@ -359,6 +359,8 @@ class DragGhost(
     val actions: ResultActions,
     /** Name tag beside the icon on the right (2 columns, mirrored cell) (#96). */
     val iconOnRight: Boolean = false,
+    /** The lifted slot's grouped corners, which a folder's micro cards inherit (#173). */
+    val corners: CardCorners = CardCorners.All,
 )
 
 /** The overlay of a dragged Home card ([DragGhost]): the same card, lifted, following the finger. */
@@ -387,7 +389,7 @@ fun DragGhostLayer(ghost: DragGhost?, rootWindowOffset: () -> Offset) {
                 if (folderShowsMicroCards(g.item)) null else fill.border,
             ),
     ) {
-        HomeTile(g.item, g.actions, g.iconSize, g.iconEpoch, g.leftHanded, g.labels, g.iconOnRight)
+        HomeTile(g.item, g.actions, g.iconSize, g.iconEpoch, g.leftHanded, g.labels, g.iconOnRight, g.corners)
     }
 }
 
@@ -787,7 +789,8 @@ fun FreeArrangeHome(
             val liftedIndex = state.shownKeys.indexOf(liftedKey)
             val bounds = if (liftedIndex >= 0) state.slotBoundsInWindow(liftedIndex) else null
             val point = state.dragPoint
-            val liftedShape = slotGridCorners(state.shownKeys.take(capacity).map { !isEmptySlotKey(it) }, columns, leftHanded).getOrElse(liftedIndex) { CardCorners.All }.toShape()
+            val liftedCorners = slotGridCorners(state.shownKeys.take(capacity).map { !isEmptySlotKey(it) }, columns, leftHanded).getOrElse(liftedIndex) { CardCorners.All }
+            val liftedShape = liftedCorners.toShape()
             SideEffect {
                 dragSource.ghost = if (bounds == null || point == null) null else DragGhost(
                     item = liftedItem,
@@ -800,6 +803,7 @@ fun FreeArrangeHome(
                     iconEpoch = iconEpoch,
                     actions = actions,
                     iconOnRight = NameTags.sideIconOnRight(columns, HomeGrid.cellOf(liftedIndex, columns, leftHanded).column, leftHanded),
+                    corners = liftedCorners,
                 )
             }
         }
@@ -849,7 +853,7 @@ fun FreeArrangeHome(
                             .selectedAccent(item.key == selectedKey, tileShape),
                         reorder = SlotReorder(state, key, index, moves),
                     ) {
-                        HomeTile(item, actions, rowIcon, iconEpoch, leftHanded, labels, NameTags.sideIconOnRight(columns, HomeGrid.cellOf(index, columns, leftHanded).column, leftHanded))
+                        HomeTile(item, actions, rowIcon, iconEpoch, leftHanded, labels, NameTags.sideIconOnRight(columns, HomeGrid.cellOf(index, columns, leftHanded).column, leftHanded), groups.getOrElse(index) { CardCorners.All })
                     }
                 }
             }
@@ -969,7 +973,7 @@ private fun Modifier.pageMenuOnEmptySpace(state: ReorderState<String>, onMenu: (
  * background choice picks the fill.
  */
 @Composable
-private fun HomeTile(item: HomeItem, actions: ResultActions, iconSize: Dp, iconEpoch: Int, leftHanded: Boolean, labels: Boolean, iconOnRight: Boolean) {
+private fun HomeTile(item: HomeItem, actions: ResultActions, iconSize: Dp, iconEpoch: Int, leftHanded: Boolean, labels: Boolean, iconOnRight: Boolean, corners: CardCorners = CardCorners.All) {
     val icon by rememberRenderedIcon(item.iconKey, actions, iconEpoch)
     val fill = cardFill(icon)
     val card = fill.fill
@@ -977,7 +981,7 @@ private fun HomeTile(item: HomeItem, actions: ResultActions, iconSize: Dp, iconE
         // A folder card is its micro cards (#154): they fill the whole slot, and the name tag, when shown,
         // sits over them on the side where a card's name tag goes.
         Box(Modifier.fillMaxSize()) {
-            FolderMicroCardsView(item, actions, iconEpoch)
+            FolderMicroCardsView(item, actions, iconEpoch, slotCorners = corners)
             if (labels) {
                 Text(
                     text = item.label,
@@ -999,7 +1003,7 @@ private fun HomeTile(item: HomeItem, actions: ResultActions, iconSize: Dp, iconE
     }
     if (item is FolderItem && !labels) {
         // An empty folder on an icon-only tile: the glyph fills the tile.
-        FolderMicroCardsView(item, actions, iconEpoch, Modifier.padding(6.dp))
+        FolderMicroCardsView(item, actions, iconEpoch, Modifier.padding(6.dp), slotCorners = corners)
         return
     }
     if (!labels) {

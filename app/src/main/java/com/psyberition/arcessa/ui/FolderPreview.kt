@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +47,11 @@ internal fun FolderMicroCardsView(
     modifier: Modifier = Modifier,
     /** The folder card's outer corner radius (the slot's large corner). */
     outerCorner: Dp = CardCornerRadius,
+    /**
+     * The slot's grouped corners (#173): an outer corner of the micro-card grid is large only when the
+     * slot's own corner there is large, and takes the small grouped corner radius otherwise.
+     */
+    slotCorners: CardCorners = CardCorners.All,
 ) {
     val keys = item.previewKeys
     val leftHanded = LocalHandedness.current == Handedness.Left
@@ -77,7 +83,13 @@ internal fun FolderMicroCardsView(
             val left = FolderMicroCards.touches(layout, cell, 2)
             val right = FolderMicroCards.touches(layout, cell, 3)
             val corners = cardCorners(above = above, below = below, left = left, right = right)
-            val shape = corners.toShape(large = outerCorner, small = MicroInnerCorner)
+            val radii = microCardCornerRadii(corners, slotCorners, outer = outerCorner)
+            val shape = AbsoluteRoundedCornerShape(
+                topLeft = radii.topLeft,
+                topRight = radii.topRight,
+                bottomRight = radii.bottomRight,
+                bottomLeft = radii.bottomLeft,
+            )
             val key = keys[cell.appIndex]
             val icon by rememberRenderedIcon(key, actions, iconEpoch)
             val fill = cardFill(icon)
@@ -109,6 +121,36 @@ internal fun FolderMicroCardsView(
             }
         }
     }
+}
+
+/** The corner radii of one micro card. */
+internal data class MicroCardCornerRadii(val topLeft: Dp, val topRight: Dp, val bottomLeft: Dp, val bottomRight: Dp)
+
+/**
+ * The corner radii of a micro card whose own corners within the micro-card grid are [micro] (large where it
+ * is on the outside of the grid), inside a folder slot whose grouped corners are [slot] (#173). An outer
+ * corner of the grid follows the slot's corner on the same side: [outer] when the slot's corner is large,
+ * the small grouped corner radius ([CardInnerCornerRadius]) otherwise. Corners where micro cards meet stay
+ * [inner].
+ */
+internal fun microCardCornerRadii(
+    micro: CardCorners,
+    slot: CardCorners,
+    outer: Dp = CardCornerRadius,
+    grouped: Dp = CardInnerCornerRadius,
+    inner: Dp = MicroInnerCorner,
+): MicroCardCornerRadii {
+    fun radius(gridOuter: Boolean, slotLarge: Boolean) = when {
+        !gridOuter -> inner
+        slotLarge -> outer
+        else -> grouped
+    }
+    return MicroCardCornerRadii(
+        topLeft = radius(micro.topLeft, slot.topLeft),
+        topRight = radius(micro.topRight, slot.topRight),
+        bottomLeft = radius(micro.bottomLeft, slot.bottomLeft),
+        bottomRight = radius(micro.bottomRight, slot.bottomRight),
+    )
 }
 
 /** Whether [item] is a folder drawn as micro cards, which fill its slot, so the slot draws no card of its own. */

@@ -218,7 +218,7 @@ private fun ResultCard(
     if (item is FolderItem && microFolder) {
         // The micro cards fill the whole card. An empty folder falls through to the normal card, with its name (#154 review).
         Box(cardModifier) {
-            FolderMicroCardsView(item, actions, iconEpoch)
+            FolderMicroCardsView(item, actions, iconEpoch, slotCorners = corners)
             if (labels) {
                 Text(
                     text = item.label,
