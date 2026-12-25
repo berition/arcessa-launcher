@@ -91,7 +91,7 @@ object SurfaceAreas {
     /** The choices a Surface style row offers, in the order the window lists them. */
     fun options(area: SurfaceArea?): List<AreaStyle> = when (area) {
         null -> listOf(AreaStyle.Dark, AreaStyle.Transparent, AreaStyle.ForYou, AreaStyle.Custom)
-        SurfaceArea.Cards -> listOf(AreaStyle.Dark, AreaStyle.Transparent, AreaStyle.Auto, AreaStyle.ForYou, AreaStyle.Custom, AreaStyle.Adaptive)
+        SurfaceArea.Cards -> listOf(AreaStyle.Adaptive, AreaStyle.Dark, AreaStyle.Transparent, AreaStyle.Auto, AreaStyle.ForYou, AreaStyle.Custom)
         else -> listOf(AreaStyle.Dark, AreaStyle.Transparent, AreaStyle.Auto, AreaStyle.ForYou, AreaStyle.Custom)
     }
 

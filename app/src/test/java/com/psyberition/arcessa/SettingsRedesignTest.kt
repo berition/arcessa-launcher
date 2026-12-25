@@ -90,7 +90,7 @@ class SettingsRedesignTest {
 
     @Test
     fun cardsSurfaceStyleShowsTheCardBackgroundChoice() {
-        val auto = all().first { it.id == SettingId.CardBackground }
+        val auto = all(IconStyle(cardBackground = CardBackground.Surface)).first { it.id == SettingId.CardBackground }
         assertEquals(SettingsCategory.Cards, auto.category)
         assertTrue(auto.subtitle.orEmpty().startsWith("Auto"))
         assertEquals("Adaptive", all(IconStyle(cardBackground = CardBackground.Adaptive)).first { it.id == SettingId.CardBackground }.subtitle)

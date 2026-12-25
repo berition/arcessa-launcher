@@ -1,5 +1,6 @@
 package com.psyberition.arcessa.data
 
+import com.psyberition.arcessa.ui.CardBackgroundChoice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,9 +20,21 @@ class CardBackgroundTest {
         assertEquals(CardBackground.Adaptive, CardBackground.resolve(null, legacyColoredCards = true))
     }
 
-    @Test fun coloredCardsOffOrNeverSetBecomesSurfaceStyle() {
-        assertEquals(CardBackground.Surface, CardBackground.resolve(null, legacyColoredCards = false))
-        assertEquals(CardBackground.Surface, IconStyle().cardBackground)
+    @Test fun neverSavedBecomesAdaptive() {
+        // #189: Adaptive is the default for Cards when no Cards choice was saved.
+        assertEquals(CardBackground.Adaptive, CardBackground.resolve(null, legacyColoredCards = false))
+        assertEquals(CardBackground.Adaptive, IconStyle().cardBackground)
+        assertEquals(CardBackground.Adaptive, CardBackgroundChoice().mode)
+    }
+
+    @Test fun savedChoicesStayAsSaved() {
+        // #189: a Cards choice that was already saved stays as it is, including the old default (Auto).
+        assertEquals(CardBackground.Surface, CardBackground.resolve("Surface", legacyColoredCards = false))
+        assertEquals(CardBackground.Dark, CardBackground.resolve("Dark", legacyColoredCards = false))
+        assertEquals(CardBackground.Transparent, CardBackground.resolve("Transparent", legacyColoredCards = false))
+        assertEquals(CardBackground.ForYou, CardBackground.resolve("ForYou", legacyColoredCards = false))
+        assertEquals(CardBackground.Custom, CardBackground.resolve("Custom", legacyColoredCards = false))
+        assertEquals(CardBackground.Adaptive, CardBackground.resolve("Adaptive", legacyColoredCards = false))
     }
 
     @Test fun legacyFullCardShapeBecomesAdaptive() {

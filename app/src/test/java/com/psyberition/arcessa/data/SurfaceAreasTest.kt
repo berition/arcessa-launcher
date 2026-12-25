@@ -24,6 +24,23 @@ class SurfaceAreasTest {
     }
 
     @Test
+    fun adaptiveIsFirstInTheCardsSelector() {
+        // #189: Adaptive leads the Cards Surface style selector; the rest keep their order.
+        assertEquals(
+            listOf(AreaStyle.Adaptive, AreaStyle.Dark, AreaStyle.Transparent, AreaStyle.Auto, AreaStyle.ForYou, AreaStyle.Custom),
+            SurfaceAreas.options(SurfaceArea.Cards),
+        )
+        // Other rows keep their order.
+        assertEquals(listOf(AreaStyle.Dark, AreaStyle.Transparent, AreaStyle.ForYou, AreaStyle.Custom), SurfaceAreas.options(null))
+        for (area in listOf(SurfaceArea.Home, SurfaceArea.Dock, SurfaceArea.Search, SurfaceArea.Drawer)) {
+            assertEquals(area.name, listOf(AreaStyle.Dark, AreaStyle.Transparent, AreaStyle.Auto, AreaStyle.ForYou, AreaStyle.Custom), SurfaceAreas.options(area))
+            // Other areas with nothing saved stay on Auto.
+            assertEquals(area.name, AreaStyle.Auto, SurfaceAreas.parse(null, area))
+            assertEquals(area.name, AreaSurface().style, SurfaceChoices()[area].style)
+        }
+    }
+
+    @Test
     fun autoFollowsGeneral() {
         val choices = SurfaceChoices(general = SurfaceStyle.Transparent, generalCustomColor = 0xFF112233.toInt(), generalBorder = true)
         assertEquals(ResolvedSurface(SurfaceStyle.Transparent, 0xFF112233.toInt(), true), choices.resolve(SurfaceArea.Dock))
