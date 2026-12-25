@@ -150,7 +150,7 @@ object SettingId {
     /** The surface whose name tags switch is [id], or null when [id] is not one. */
     fun nameTagsSurface(id: String): GridSurface? = GridSurface.entries.firstOrNull { nameTags(it) == id }
     const val LeftHanded = "left_handed"
-    const val HomeMode = "home_mode"
+    const val ShowHistoryOnOpen = "show_history_on_open"
     const val ChangeWallpaper = "change_wallpaper"
     const val PickWallpaper = "pick_wallpaper"
     const val About = "about"
@@ -219,7 +219,7 @@ fun buildSettingEntries(
     forcePortraitUnavailableReason: String? = null,
     addNewAppsToHistory: Boolean = true,
     dockOrderLabel: String = DockSort.Custom.label,
-    homeModeLabel: String = com.psyberition.arcessa.data.HomeMode.DEFAULT.label,
+    showHistoryOnOpen: Boolean = false,
     gridEnv: GridEnv = GridEnv(),
     surfaceBorder: Boolean = false,
     surfaces: SurfaceChoices = SurfaceChoices(general = surfaceStyle, generalBorder = surfaceBorder),
@@ -375,11 +375,10 @@ fun buildSettingEntries(
 
     val home = category(SettingsCategory.Home, surfaceRows(SettingsCategory.Home, SurfaceArea.Home) + listOf(
         SettingEntry(
-            SettingId.HomeMode, "Home mode", SettingKind.Choice, category = SettingsCategory.Home,
-            subtitle = homeModeLabel,
-            description = "What sits above the search bar while you aren't typing. History shows your recent apps, contacts and shortcuts. Grid is a home page you set up yourself: search for something, then press, hold and drag it up there. Minimal shows just your dock and the search bar",
-            keywords = "home screen page mode free arrange arrangement layout grid icons drag place pin desktop classic history minimal",
-            iconRes = R.drawable.ic_home,
+            SettingId.ShowHistoryOnOpen, "Show history on open", SettingKind.Toggle, category = SettingsCategory.Home,
+            description = "Open Home with your history already showing over the grid, like the old History mode. Swipe the history down to see your Home grid, and swipe up to bring it back. Off: Home opens on the grid, and you swipe up or tap the search bar for history",
+            keywords = "show history on open home mode history grid minimal launch start opening return recent recents swipe",
+            checked = showHistoryOnOpen,
         ),
         grid(SettingsCategory.Home, GridSurface.Home, "Grid size"),
         nameTags(SettingsCategory.Home, GridSurface.Home),

@@ -77,7 +77,7 @@ import com.psyberition.arcessa.data.SettingAvailability
 import androidx.compose.ui.draw.alpha
 
 /** Which settings dialog is open. */
-enum class SettingsDialog { IconPack, DefaultCall, DefaultMessage, IconShape, SurfaceStyle, ResetHistory, FactoryReset, DefaultSearch, SearchApps, WallpaperTarget, Tags, HistoryExcluded, DockOrder, HomeMode, CardBackground }
+enum class SettingsDialog { IconPack, DefaultCall, DefaultMessage, IconShape, SurfaceStyle, ResetHistory, FactoryReset, DefaultSearch, SearchApps, WallpaperTarget, Tags, HistoryExcluded, DockOrder, CardBackground }
 
 internal val DialogShape = RoundedCornerShape(28.dp)
 internal val DialogOptionIconSize = 32.dp
@@ -361,38 +361,6 @@ fun DockOrderDialog(
                             DockSort.Custom -> R.drawable.ic_edit
                             DockSort.Recent -> R.drawable.ic_history
                             DockSort.MostUsed -> R.drawable.ic_star
-                        },
-                    ),
-                    contentDescription = null,
-                    colorFilter = ColorFilter.tint(LocalSurface.current.content),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
-    }
-}
-
-/** Settings > Home mode: what the area above the search bar shows while nothing is typed. */
-@Composable
-fun HomeModeDialog(
-    selected: com.psyberition.arcessa.data.HomeMode,
-    onSelect: (com.psyberition.arcessa.data.HomeMode) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    SettingsDialogFrame(title = "Home mode", onDismiss = onDismiss) {
-        for (mode in com.psyberition.arcessa.data.HomeMode.entries) {
-            DialogOptionRow(
-                label = mode.label,
-                selected = mode == selected,
-                onClick = { onSelect(mode) },
-                subtitle = mode.summary,
-            ) {
-                Image(
-                    painter = painterResource(
-                        when (mode) {
-                            com.psyberition.arcessa.data.HomeMode.History -> R.drawable.ic_history
-                            com.psyberition.arcessa.data.HomeMode.Grid -> R.drawable.ic_home
-                            com.psyberition.arcessa.data.HomeMode.Minimal -> R.drawable.ic_search
                         },
                     ),
                     contentDescription = null,

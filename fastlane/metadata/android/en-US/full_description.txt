@@ -3,7 +3,7 @@ Arcessa Launcher is a fast, private, free and ad-free Android launcher built aro
 Your home page, the app drawer and the search bar all sit at the bottom of the screen, within easy reach of one thumb, and the layout mirrors for left-handed use. Type a few letters to open an app, reach a person, or search the web, YouTube, Maps or Spotify.
 
 EVERYTHING STARTS AT THE BOTTOM
-- Home mode picks what the home page shows: Grid (a home grid you arrange yourself, where a new install starts), History (recent apps, contacts and shortcuts, newest at the bottom) or Minimal (just the dock and search bar).
+- Home is a home grid you arrange yourself. Swipe up for your history (recent apps, contacts and shortcuts, newest at the bottom), or turn on Show history on open to see it whenever Home opens.
 - The app drawer lists every app from A to Z, also starting at the bottom.
 - One round button beside the search bar opens the drawer. Hold it to open Settings.
 - New installs jump to the front of your history.

@@ -72,6 +72,25 @@ object FactoryReset {
         val external = app.getExternalFilesDirs(null).orEmpty().toList() +
             app.externalCacheDirs.orEmpty().toList() +
             listOfNotNull(app.externalCacheDir)
-        return wipe(dataDir, external)
+        val ok = wipe(dataDir, external)
+        // The package keeps its update time after a reset, so an updated install would otherwise look
+        // like an old install that never chose a Home mode (History) on the next start (#200). Leave a
+        // marker, as a plain file rather than a preference (the cached preferences could be written back),
+        // so that start is treated as a new install.
+        markFreshStart(dataDir)
+        return ok
+    }
+
+    private const val FRESH_START_MARKER = "factory_reset_fresh"
+
+    /** Records that the next start follows a factory reset. */
+    fun markFreshStart(dataDir: File): Boolean =
+        runCatching { dataDir.mkdirs(); File(dataDir, FRESH_START_MARKER).createNewFile() || File(dataDir, FRESH_START_MARKER).isFile }
+            .getOrDefault(false)
+
+    /** True once after a factory reset: reads and removes the marker. */
+    fun consumeFreshStart(dataDir: File): Boolean {
+        val marker = File(dataDir, FRESH_START_MARKER)
+        return marker.exists() && marker.delete()
     }
 }
