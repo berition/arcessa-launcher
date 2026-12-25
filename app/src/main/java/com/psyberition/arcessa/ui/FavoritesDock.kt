@@ -271,7 +271,7 @@ fun FavoritesDock(
                 // An empty folder keeps the normal dock cell, with its name tag (#154 review).
                 val iconOnRight = NameTags.sideIconOnRight(columns, HomeGrid.cellOf(index, columns.coerceAtLeast(1), leftHanded).column, leftHanded)
                 Box(Modifier.fillMaxSize()) {
-                    FolderMicroCardsView(item, actions, iconEpoch)
+                    FolderMicroCardsView(item, actions, iconEpoch, slotCorners = corners.getOrNull(index) ?: CardCorners.All)
                     if (labels) {
                         Text(
                             text = item.label,
