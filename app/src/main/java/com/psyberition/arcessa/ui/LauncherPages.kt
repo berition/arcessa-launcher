@@ -618,6 +618,14 @@ private fun EmptyHistory(modifier: Modifier, padding: PaddingValues) {
 }
 
 /**
+ * The folder tag the drawer shows (#171). While the drawer is on screen it follows the live folder, so
+ * closing the folder there shows every app again. While it fades out after the page changed, it keeps the
+ * folder it last showed ([held]) instead of switching to the whole app list for a moment.
+ */
+internal fun drawerShownFolderTag(live: String?, held: String?, leaving: Boolean): String? =
+    if (live != null || !leaving) live else held
+
+/**
  * The app drawer: every visible app, alphabetical, bottom-up. The search only looks at those apps.
  * Hidden apps are left out. Their list is only reachable from Settings > Hidden apps.
  * The round button (and system Back) returns to the history page; holding it opens Settings.
@@ -632,6 +640,8 @@ fun AppDrawerScreen(
     onOpenSettings: () -> Unit,
     /** Grid home: holding an app and moving it carries it onto Home, the way to add it there (#92). */
     homeDrag: HomeDragSource? = null,
+    /** True while this drawer is fading out after the page changed (#171). */
+    leaving: Boolean = false,
 ) {
     val directory by viewModel.directory.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
@@ -651,7 +661,13 @@ fun AppDrawerScreen(
     val drawerExcludeFavorites by viewModel.drawerExcludeFavorites.collectAsState()
     val favoriteKeys by viewModel.favoriteKeys.collectAsState()
     // A folder opened from Home or the dock (#143 review): the drawer, filtered to the folder's tag.
-    val folderTag by viewModel.drawerFolderTag.collectAsState()
+    val liveFolderTag by viewModel.drawerFolderTag.collectAsState()
+    // Back clears the folder and leaves the drawer together, and leaving any other way clears it right
+    // after. The drawer fading out would otherwise show the whole app list for a moment (#171), so while
+    // it leaves it keeps showing the folder it had.
+    val heldFolderTag = remember { arrayOf(liveFolderTag) }
+    val folderTag = drawerShownFolderTag(liveFolderTag, heldFolderTag[0], leaving)
+    heldFolderTag[0] = folderTag
     val items = remember(directory, query, drawerExcludeFavorites, favoriteKeys, editing, folderTag) {
         val all = directory.appResults(query)
         val tag = folderTag
