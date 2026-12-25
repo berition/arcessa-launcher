@@ -50,12 +50,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
 import com.psyberition.arcessa.data.HoldGesture
+import com.psyberition.arcessa.data.TapHold
+import com.psyberition.arcessa.data.TapHoldPress
 import com.psyberition.arcessa.data.Reorder
 import com.psyberition.arcessa.data.SlotRect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /*
  * Drag-and-drop reordering for a row or grid of slots, reusable by any layout (the favorites dock
@@ -478,6 +479,15 @@ class ReorderState<K : Any> internal constructor(
         if (external && lifted != null) externalWindowPoint?.let { dragTo(coords.windowToLocal(it)) }
     }
 
+    /**
+     * Whether [point] (container coordinates) is off [key]'s slot, allowing [padX], [padY] around it.
+     * A slot that isn't laid out counts as not left, so a tap isn't dropped for lack of layout (#203).
+     */
+    internal fun isOutsideSlot(key: K, point: Offset, padX: Float, padY: Float): Boolean {
+        val rect = slotRect(shownKeys.indexOf(key)) ?: return false
+        return TapHold.isOutsideItem(point.x, point.y, rect.left, rect.top, rect.right, rect.bottom, padX, padY)
+    }
+
     private fun slotRect(index: Int): SlotRect? {
         val container = containerCoords?.takeIf { it.isAttached } ?: return null
         val slot = slotCoords[index]?.takeIf { it.isAttached } ?: return null
@@ -831,8 +841,6 @@ fun <K : Any> rememberReorderState(
     return state
 }
 
-private enum class FirstPhase { Tap, Cancelled }
-
 /** Puts the whole gesture on the container: tap, press-and-hold (menu), or pick up and drag. */
 fun <K : Any> Modifier.reorderContainer(state: ReorderState<K>): Modifier =
     this
@@ -863,25 +871,14 @@ private suspend fun <K : Any> AwaitPointerEventScope.gesture(
 ) {
     val slop = viewConfiguration.touchSlop
     fun PointerInputChange.far() = (position - start).getDistance() > slop
+    val padding = extendedTouchPadding
 
-    // Until the long-press time: a lift of the finger is a tap; sliding away is not ours.
-    val first = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-        var result: FirstPhase? = null
-        while (result == null) {
-            val change = awaitPointerEvent().changes.firstOrNull { it.id == id }
-            result = when {
-                change == null || change.isConsumed -> FirstPhase.Cancelled
-                !change.pressed -> FirstPhase.Tap.also { change.consume() }
-                change.far() -> FirstPhase.Cancelled
-                else -> null
-            }
-        }
-        result
-    }
-    when (first) {
-        FirstPhase.Tap -> { state.tap(key); return }
-        FirstPhase.Cancelled -> return
-        null -> Unit
+    // Until the deliberate hold time: lifting the finger on the slot is a tap, even if it moved past the
+    // touch slop; only another gesture taking the pointer or the finger leaving the slot cancels it (#203).
+    when (awaitTapOrHold(id, start) { state.isOutsideSlot(key, it, padding.width, padding.height) }) {
+        TapHoldPress.Step.TAP -> { state.tap(key); return }
+        TapHoldPress.Step.HOLD -> Unit
+        else -> return
     }
 
     // Held long enough: the hold registers and the slot lifts as the cue; the menu waits for the release (#118).

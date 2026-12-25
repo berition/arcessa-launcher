@@ -52,6 +52,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import com.psyberition.arcessa.data.TapHold
+import com.psyberition.arcessa.data.TapHoldPress
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -430,6 +432,8 @@ internal fun Modifier.dragToHomeSource(
                 val down = awaitFirstDown()
                 val start = down.position
                 val slop = viewConfiguration.touchSlop
+                val itemSize = size
+                val padding = extendedTouchPadding
                 val press = PressInteraction.Press(start)
                 interactionSource.tryEmit(press)
                 var pressOpen = true
@@ -441,24 +445,20 @@ internal fun Modifier.dragToHomeSource(
                     interactionSource.tryEmit(if (cancel) PressInteraction.Cancel(press) else PressInteraction.Release(press))
                 }
                 try {
-                    // Until the hold time: a lift is a tap; sliding away belongs to the list's scrolling.
-                    val tapped = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
-                        var result: Boolean? = null
-                        while (result == null) {
-                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-                            result = when {
-                                change == null || change.isConsumed -> false
-                                !change.pressed -> true.also { change.consume() }
-                                (change.position - start).getDistance() > slop -> false
-                                else -> null
-                            }
+                    // Until the deliberate hold time: lifting the finger on the card is a tap, even if it moved
+                    // past the touch slop; only the list's scrolling taking the pointer or the finger leaving the
+                    // card cancels it (#203).
+                    when (
+                        awaitTapOrHold(down.id, start) {
+                            TapHold.isOutsideItem(
+                                it.x, it.y, 0f, 0f, itemSize.width.toFloat(), itemSize.height.toFloat(),
+                                padding.width, padding.height,
+                            )
                         }
-                        result
-                    }
-                    when (tapped) {
-                        true -> { endPress(cancel = false); click(); return@awaitEachGesture }
-                        false -> return@awaitEachGesture
-                        null -> Unit
+                    ) {
+                        TapHoldPress.Step.TAP -> { endPress(cancel = false); click(); return@awaitEachGesture }
+                        TapHoldPress.Step.HOLD -> Unit
+                        else -> return@awaitEachGesture
                     }
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     // Held long enough: the hold registers (haptic and a slightly bigger card); moving past the
