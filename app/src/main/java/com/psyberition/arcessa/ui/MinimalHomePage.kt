@@ -1,11 +1,8 @@
 package com.psyberition.arcessa.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,20 +16,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -40,8 +44,10 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.psyberition.arcessa.data.HistorySheet
 import com.psyberition.arcessa.data.MinimalHome
-import androidx.compose.ui.unit.Velocity
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /**
  * The Minimal home mode: with [shown] false the area above the dock is empty but for a small handle,
@@ -49,6 +55,10 @@ import androidx.compose.ui.unit.Velocity
  * its end calls [onHide] (Back does too, see the caller). For the screen reader the empty home is one
  * element with a Show history action, and the open history carries a Hide history action, so the
  * gestures are never the only way. The rules and distances are in [MinimalHome].
+ *
+ * The history is a sheet (#169): it follows the finger while it is swiped up or pulled down, then
+ * settles open or closed with a spring ([HistorySheet]). Grid home (#150) uses the same sheet, with
+ * its pages as the [underlay].
  */
 @Composable
 fun MinimalHomePage(
@@ -71,8 +81,92 @@ fun MinimalHomePage(
     val density = LocalDensity.current
     val currentShow by rememberUpdatedState(onShow)
     val currentHide by rememberUpdatedState(onHide)
-    Box(Modifier.fillMaxSize()) {
-        if (!shown && underlay != null) {
+    val currentShown by rememberUpdatedState(shown)
+    val currentAnimate by rememberUpdatedState(animate)
+    val motionOn by rememberUpdatedState(animationsEnabled)
+    val scope = rememberCoroutineScope()
+
+    // 0 = closed (below the bottom), 1 = open.
+    val sheet = remember { Animatable(if (shown) 1f else 0f) }
+    // The finger's progress, written at once (the animation's own value follows a frame later).
+    var fingerProgress by remember { mutableFloatStateOf(if (shown) 1f else 0f) }
+    var travelPx by remember { mutableIntStateOf(0) }
+    var settleJob by remember { mutableStateOf<Job?>(null) }
+    // A finger is moving the sheet.
+    var dragging by remember { mutableStateOf(false) }
+    var dragStart by remember { mutableFloatStateOf(0f) }
+    // The open history was pulled down past its end during this gesture.
+    var pulled by remember { mutableStateOf(false) }
+    // The caller changed [shown] while a finger was on the sheet: applied once the finger lifts.
+    var shownChangedMidDrag by remember { mutableStateOf(false) }
+
+    fun settle(open: Boolean) {
+        settleJob?.cancel()
+        settleJob = scope.launch {
+            val target = if (open) 1f else 0f
+            if (HistorySheet.animatesSettle(motionOn, currentAnimate, open)) {
+                sheet.animateTo(target, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
+            } else {
+                sheet.snapTo(target)
+            }
+        }
+    }
+
+    fun beginDrag() {
+        settleJob?.cancel()
+        dragging = true
+        dragStart = sheet.value
+        fingerProgress = sheet.value
+        pulled = false
+    }
+
+    fun dragBy(upPx: Float) {
+        val next = HistorySheet.progressAfterDrag(dragStart, upPx, travelPx.toFloat())
+        fingerProgress = next
+        scope.launch { sheet.snapTo(next) }
+    }
+
+    fun endDrag(velocityUp: Float, cancelled: Boolean) {
+        if (!dragging) return
+        dragging = false
+        val open = HistorySheet.settlesOpen(
+            progress = fingerProgress,
+            startProgress = dragStart,
+            velocityUpPxPerSecond = velocityUp,
+            travelPx = travelPx.toFloat(),
+            distanceThresholdPx = with(density) { HistorySheet.SETTLE_DISTANCE_DP.dp.toPx() },
+            flingThresholdPxPerSecond = with(density) { HistorySheet.FLING_DP_PER_SECOND.dp.toPx() },
+            cancelled = cancelled,
+        )
+        if (open != currentShown) {
+            // The caller's state change runs the settle below.
+            if (open) currentShow() else currentHide()
+        } else {
+            settle(open)
+        }
+        shownChangedMidDrag = false
+    }
+
+    var lastShown by remember { mutableStateOf(shown) }
+    LaunchedEffect(shown) {
+        if (shown == lastShown) return@LaunchedEffect
+        lastShown = shown
+        if (dragging) {
+            shownChangedMidDrag = true
+        } else {
+            settle(shown)
+        }
+    }
+    SideEffect {
+        if (shownChangedMidDrag && !dragging) {
+            shownChangedMidDrag = false
+            settle(shown)
+        }
+    }
+
+    Box(Modifier.fillMaxSize().onSizeChanged { travelPx = it.height }) {
+        if (underlay != null) {
+            // Grid home: the pages stay underneath and keep their own gestures; the swipe up is watched.
             val watch = remember { MinimalHome.SwipeUpWatch() }
             Box(
                 Modifier
@@ -81,25 +175,55 @@ fun MinimalHomePage(
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
                             watch.start()
+                            val tracker = VelocityTracker()
+                            tracker.addPosition(down.uptimeMillis, down.position)
                             var last = down.position
+                            var upPx = 0f
+                            var following = false
+                            var cancelled = false
                             while (true) {
                                 // Final pass: everything on the page has had its say, so a move it took is seen as consumed.
                                 val event = awaitPointerEvent(PointerEventPass.Final)
                                 val change = event.changes.firstOrNull { it.id == down.id }
                                 if (change == null) {
                                     watch.takenByOther()
+                                    cancelled = true
                                     break
                                 }
-                                if (event.changes.count { it.pressed } > 1) watch.takenByOther()
+                                tracker.addPosition(change.uptimeMillis, change.position)
+                                if (event.changes.count { it.pressed } > 1) {
+                                    watch.takenByOther()
+                                    cancelled = true
+                                }
                                 if (change.positionChanged()) {
-                                    watch.onMove((change.position.y - last.y) / density.density, consumed = change.isConsumed)
+                                    val dy = change.position.y - last.y
+                                    watch.onMove(dy / density.density, consumed = change.isConsumed)
+                                    if (change.isConsumed) cancelled = true
+                                    upPx -= dy
                                 }
                                 last = change.position
+                                if (!currentShown && !cancelled) {
+                                    if (!following && upPx > viewConfiguration.touchSlop && sheet.value < 1f) {
+                                        following = true
+                                        beginDrag()
+                                    }
+                                    if (following) dragBy(upPx - viewConfiguration.touchSlop)
+                                } else if (following && cancelled) {
+                                    // Something else took the drag (a page swipe, an item drag): the sheet goes back.
+                                    endDrag(0f, cancelled = true)
+                                    following = false
+                                }
                                 if (!change.pressed) {
-                                    if (watch.end()) currentShow()
+                                    val reveal = watch.end()
+                                    if (following) {
+                                        endDrag(-tracker.calculateVelocity().y, cancelled = false)
+                                    } else if (reveal && !currentShown) {
+                                        currentShow()
+                                    }
                                     break
                                 }
                             }
+                            if (following && dragging) endDrag(0f, cancelled = true)
                         }
                     }
                     .semantics {
@@ -107,23 +231,41 @@ fun MinimalHomePage(
                     },
             ) {
                 underlay()
-                HistoryHandle(contentPadding)
+                if (sheet.value < 1f) HistoryHandle(contentPadding)
             }
-        } else if (!shown) {
+        } else if (sheet.value < 1f || !shown) {
             Box(
                 Modifier
                     .fillMaxSize()
                     .pointerInput(Unit) {
-                        var total = 0f
-                        detectVerticalDragGestures(
-                            onDragStart = { total = 0f },
-                            onDragEnd = {
-                                if (MinimalHome.revealsOnSwipe(total / density.density)) currentShow()
-                                total = 0f
-                            },
-                            onDragCancel = { total = 0f },
-                            onVerticalDrag = { _, dy -> total += dy },
-                        )
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            val tracker = VelocityTracker()
+                            tracker.addPosition(down.uptimeMillis, down.position)
+                            var upPx = 0f
+                            var following = false
+                            var last = down.position
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                tracker.addPosition(change.uptimeMillis, change.position)
+                                if (change.positionChanged()) upPx -= change.position.y - last.y
+                                last = change.position
+                                if (!following && upPx > viewConfiguration.touchSlop) {
+                                    following = true
+                                    beginDrag()
+                                }
+                                if (following) {
+                                    change.consume()
+                                    dragBy(upPx - viewConfiguration.touchSlop)
+                                }
+                                if (!change.pressed) {
+                                    if (following) endDrag(-tracker.calculateVelocity().y, cancelled = false)
+                                    break
+                                }
+                            }
+                            if (following && dragging) endDrag(0f, cancelled = true)
+                        }
                     }
                     .homeMenuOnEmptySpace(onMenu)
                     .semantics(mergeDescendants = true) {
@@ -135,52 +277,47 @@ fun MinimalHomePage(
                 HistoryHandle(contentPadding)
             }
         }
-        AnimatedVisibility(
-            visible = shown,
-            enter = fadeIn() + slideInVertically { it / 8 },
-            exit = if (animate) fadeOut() + slideOutVertically { it / 8 } else ExitTransition.None,
-        ) {
-            // A list that scrolls hands the pull past its end up through nested scrolling; a history
-            // that all fits does not scroll, so its pull is read from the drag itself.
-            val dragPull = remember { MinimalHome.PullToHide() }
-            val pull = remember {
-                object : NestedScrollConnection {
-                    var pulledPx = 0f
-                    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                        if (available.y < 0f) pulledPx = 0f
-                        // The list is working on this drag: it is a scroll, and only what it leaves over is a pull.
-                        if (source == NestedScrollSource.UserInput && available.y != 0f) dragPull.listTookPart()
-                        return Offset.Zero
-                    }
 
-                    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                        if (source == NestedScrollSource.UserInput && available.y > 0f) {
-                            pulledPx += available.y
-                            if (MinimalHome.hidesOnPull(pulledPx / density.density)) {
-                                pulledPx = 0f
-                                currentHide()
-                            }
-                        }
-                        return Offset.Zero
-                    }
-
-                    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                        pulledPx = 0f
-                        return Velocity.Zero
-                    }
-                }
-            }
+        if (sheet.value > 0f || shown) {
+            // A pull down past the end of the history moves the sheet down with the finger. Moves the list
+            // used for scrolling are consumed, so scrolling the history never moves the sheet; a history
+            // that all fits does not scroll, so every downward move of its drag counts.
+            var pulledPx by remember { mutableFloatStateOf(0f) }
             Box(
                 Modifier
                     .fillMaxSize()
-                    .nestedScroll(pull)
+                    .graphicsLayer {
+                        translationY = (1f - sheet.value) * size.height
+                    }
                     .pointerInput(Unit) {
+                        val tracker = VelocityTracker()
                         detectVerticalDragGestures(
-                            onDragStart = { dragPull.start() },
-                            onDragEnd = { dragPull.start() },
-                            onDragCancel = { dragPull.start() },
-                            onVerticalDrag = { _, dy ->
-                                if (dragPull.onDrag(dy / density.density)) currentHide()
+                            onDragStart = { tracker.resetTracking() },
+                            onDragEnd = {
+                                if (pulled) {
+                                    pulled = false
+                                    endDrag(-tracker.calculateVelocity().y, cancelled = false)
+                                }
+                            },
+                            onDragCancel = {
+                                if (pulled) {
+                                    pulled = false
+                                    endDrag(0f, cancelled = true)
+                                }
+                            },
+                            onVerticalDrag = { change, dy ->
+                                tracker.addPosition(change.uptimeMillis, change.position)
+                                // Moves the scrolling history used are consumed, so scrolling it never moves the sheet.
+                                if (change.isConsumed) return@detectVerticalDragGestures
+                                if (!pulled && dy > 0f && currentShown) {
+                                    beginDrag()
+                                    pulled = true
+                                    pulledPx = 0f
+                                }
+                                if (pulled) {
+                                    pulledPx += dy
+                                    dragBy(-pulledPx)
+                                }
                             },
                         )
                     }
