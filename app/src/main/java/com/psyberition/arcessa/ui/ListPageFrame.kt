@@ -1,6 +1,7 @@
 package com.psyberition.arcessa.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,6 +69,12 @@ fun ListPageFrame(
     pageIndicator: (@Composable () -> Unit)? = null,
     /** The gap between the dock and the search bar, which holds [pageIndicator] ([DockGap] by default). */
     dockGap: Dp = DockGap,
+    /**
+     * The reversed grid drawn under the frost, when it scrolls. While it rests at either end the
+     * frost stops at the resting cards; as it scrolls the frost grows back to the full strip (#170).
+     * Null for a page that does not scroll, like the Grid home.
+     */
+    scrollState: LazyListState? = null,
     grid: @Composable (frost: Modifier, contentPadding: PaddingValues) -> Unit,
 ) {
     val safe = WindowInsets.safeDrawing.asPaddingValues()
@@ -87,6 +94,7 @@ fun ListPageFrame(
                 // #151: the frost ends where the cards rest, so a full page at rest stays crisp.
                 topRestInset = safe.calculateTopPadding() + TopContentExtraPadding,
                 bottomRestInset = searchAreaBottom,
+                scrollState = scrollState,
             ),
             PaddingValues(
                 top = safe.calculateTopPadding() + TopContentExtraPadding,

@@ -132,8 +132,10 @@ fun ShortcutsScreen(
         lines.toList()
     }
 
+    val listState = rememberLazyListState()
     ListPageFrame(
         searchBarHeight = searchBarHeight,
+        scrollState = listState,
         bottomBar = {
             BottomBar(
                 query = query,
@@ -148,7 +150,6 @@ fun ShortcutsScreen(
         },
     ) { frost, padding ->
         Box(Modifier.fillMaxSize()) {
-            val listState = rememberLazyListState()
             // The shared grid, packed, in one column like Settings. A collapsed app is its own card; an expanded
             // app and its shortcuts form one grouped (segmented) list with the grouped-card corners of Settings.
             val groupCorners = remember(lines) { lines.map { it.key }.zip(shortcutGroupCorners(lines.map { line -> (line as? ShortcutLine.App)?.takeIf { it.expanded }?.group?.appKey ?: (line as? ShortcutLine.Item)?.appKey })).toMap() }

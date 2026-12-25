@@ -394,6 +394,8 @@ fun HistoryScreen(
         ListPageFrame(
             searchBarHeight = searchBarHeight,
             dockHeight = homeDockHeight,
+            // The Grid home does not scroll, so its frost stays at the resting edges (#170).
+            scrollState = if (gridHomeShown) null else gridState,
             pageIndicator = if (gridHomeShown && homePageCount > 1) ({
                 HomePageDots(
                     count = homePageCount,
@@ -723,6 +725,7 @@ fun AppDrawerScreen(
 
     ListPageFrame(
         searchBarHeight = searchBarHeight,
+        scrollState = gridState,
         dockHeight = when {
             editing -> TagBannerHeight
             showSearchApps -> cardHeight(iconSize)
@@ -901,6 +904,7 @@ fun HiddenAppsScreen(
 
     ListPageFrame(
         searchBarHeight = searchBarHeight,
+        scrollState = gridState,
         // While searching, a banner above the search bar says the results are apps a tap hides.
         dockHeight = if (searching) HideSearchBannerHeight else 0.dp,
         dock = if (!searching) null else ({ HideSearchBanner() }),
