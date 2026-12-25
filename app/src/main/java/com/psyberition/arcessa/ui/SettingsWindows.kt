@@ -282,7 +282,7 @@ fun NameTagsWindow(title: String, choice: Boolean?, cardsDefault: Boolean, onSel
 /**
  * A grid size row's context window: the phone mockup with its column (and row) wheels, as on the
  * old in-list card, titled for the screen. Tapping the "Columns" or "Rows" value above the wheels lets
- * you type a count from 1 to 12. [extra] sits under the wheels (the dock's Dynamic toggle).
+ * you type a count from 1 up to the axis maximum (at least 12). [extra] sits under the wheels (the dock's Dynamic toggle).
  */
 @Composable
 fun GridSizeWindow(
@@ -345,6 +345,7 @@ fun GridSizeWindow(
         TypedCountDialog(
             title = if (axis == "rows") "Rows" else "Columns",
             current = if (axis == "rows") state.rows else state.columns,
+            max = TypedCount.max(if (axis == "rows") state.maxRows else state.maxColumns),
             onSave = { n ->
                 onChange(if (axis == "rows") state.spec(rows = n) else state.spec(columns = n))
                 typing = null
@@ -354,11 +355,12 @@ fun GridSizeWindow(
     }
 }
 
-/** Type a count from 1 to 12, or tap Auto. */
+/** Type a count from 1 to [max], or tap Auto. */
 @Composable
-private fun TypedCountDialog(title: String, current: Int?, onSave: (Int?) -> Unit, onDismiss: () -> Unit) {
+private fun TypedCountDialog(title: String, current: Int?, max: Int, onSave: (Int?) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(current?.toString().orEmpty()) }
-    val parsed = TypedCount.parse(text)
+    val parsed = TypedCount.parse(text, max)
+    val digits = max.toString().length.coerceAtLeast(2)
     val invalid = text.isNotEmpty() && parsed == null
     val context = LocalContext.current
     LauncherDialog(onDismiss) {
@@ -366,15 +368,15 @@ private fun TypedCountDialog(title: String, current: Int?, onSave: (Int?) -> Uni
         Column(Modifier.padding(horizontal = 24.dp)) {
             DialogTextField(
                 value = text,
-                onValueChange = { if (it.length <= 2 && it.all(Char::isDigit)) text = it },
-                hint = "1 to " + TypedCount.MAX,
+                onValueChange = { if (it.length <= digits && it.all(Char::isDigit)) text = it },
+                hint = "1 to " + max,
                 keyboardType = KeyboardType.Number,
                 imeAction = ImeAction.Done,
                 onDone = { parsed?.let(onSave) },
             )
             Spacer(Modifier.size(8.dp))
             Text(
-                if (invalid) "Enter a number from 1 to " + TypedCount.MAX + "." else "The screen draws as many as fit.",
+                if (invalid) "Enter a number from 1 to " + max + "." else "The screen draws as many as fit.",
                 color = if (invalid) androidx.compose.ui.graphics.Color(0xFFE57373) else LocalSurface.current.contentMuted,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -390,9 +392,9 @@ private fun TypedCountDialog(title: String, current: Int?, onSave: (Int?) -> Uni
                 { parsed?.let(onSave) },
                 primary = true,
                 enabled = parsed != null,
-                // Disabled while the typed count isn't 1 to 12: a tap says why instead of doing nothing.
+                // Disabled while the typed count isn't 1 to max: a tap says why instead of doing nothing.
                 onDisabledClick = {
-                    Toast.makeText(context, "Enter a number from 1 to " + TypedCount.MAX + ".", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Enter a number from 1 to " + max + ".", Toast.LENGTH_SHORT).show()
                 },
             )
         }

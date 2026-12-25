@@ -597,6 +597,16 @@ class AppListViewModel(application: Application) : AndroidViewModel(application)
     /** How many slots the home grid has on screen (Int.MAX_VALUE until it measured itself). */
     val homeShownCapacity: StateFlow<Int> = _homeCapacity.asStateFlow()
 
+    private val _homeGridArea = MutableStateFlow<Pair<Float, Float>?>(null)
+
+    /** The Grid home's grid area as last drawn, width x height in dp (#166); null until it measured itself. */
+    val homeGridArea: StateFlow<Pair<Float, Float>?> = _homeGridArea.asStateFlow()
+
+    /** The current Grid home page measured its grid area. */
+    fun reportHomeGridArea(widthDp: Float, heightDp: Float) {
+        _homeGridArea.value = widthDp to heightDp
+    }
+
     /** How many columns the home grid has on screen right now. */
     val homeShownColumns: StateFlow<Int> = _homeColumns.asStateFlow()
 

@@ -285,7 +285,7 @@ fun buildSettingEntries(
         return SettingEntry(
             SettingId.gridCard(surface), title, SettingKind.GridSize, category = category,
             subtitle = if (surface == GridSurface.Dock && dockDynamic) "Dynamic" else GridPicker.valueLabel(state),
-            description = description + ". Tap the numbers above the wheels to type a count from 1 to 12",
+            description = description + ". Tap the numbers above the wheels to type a count",
             keywords = "grid size columns rows auto default layout " + label.lowercase(),
             iconRes = R.drawable.ic_apps,
             grid = state,

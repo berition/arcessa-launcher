@@ -22,6 +22,13 @@ data class GridEnv(
     val dockShownRows: Int? = null,
     /** Whether "Large icons" is on: the preview draws icons as the screens do. */
     val largeIcons: Boolean = false,
+    /**
+     * The rows Auto gives the Grid home right now, worked out as the home grid does it (#166); null when
+     * not known, and the last drawn size ([homeShownRows]) stands in.
+     */
+    val homeAutoRows: Int? = null,
+    /** The most rows the Grid home's picker offers on this screen (#166). */
+    val maxHomeRows: Int = GridSize.MAX_HOME_ROWS,
 )
 
 /**
@@ -65,14 +72,22 @@ object GridCards {
             else -> null
         }
         return when (surface) {
-            GridSurface.Home -> GridCardState(
-                surface, spec.columns?.coerceAtMost(maxColumns), spec.rows?.coerceAtMost(GridSize.MAX_HOME_ROWS), spec.labels,
-                autoColumns = null, autoRows = null,
-                defaultColumns = home.columns, defaultRows = home.rows,
-                maxColumns = maxColumns, maxRows = GridSize.MAX_HOME_ROWS, rowsChoosable = true,
-                shownColumns = spec.columns ?: env.homeShownColumns, shownRows = spec.rows ?: env.homeShownRows,
-                largeIcons = env.largeIcons,
-            )
+            GridSurface.Home -> {
+                // Auto rows are what the home grid fits now, not the rows of the last Home draw, which may
+                // have been a chosen count (#166).
+                val autoRows = env.homeAutoRows
+                GridCardState(
+                    surface, spec.columns?.coerceAtMost(maxColumns), spec.rows, spec.labels,
+                    autoColumns = null, autoRows = autoRows,
+                    defaultColumns = home.columns, defaultRows = home.rows,
+                    maxColumns = maxColumns,
+                    maxRows = maxOf(env.maxHomeRows, GridSize.MAX_HOME_ROWS, autoRows ?: 0, spec.rows ?: 0),
+                    rowsChoosable = true,
+                    shownColumns = spec.columns ?: env.homeShownColumns,
+                    shownRows = spec.rows ?: autoRows ?: env.homeShownRows,
+                    largeIcons = env.largeIcons,
+                )
+            }
             GridSurface.Dock -> {
                 val maxRows = env.dockRowsMax.coerceIn(1, DockRows.MAX)
                 GridCardState(

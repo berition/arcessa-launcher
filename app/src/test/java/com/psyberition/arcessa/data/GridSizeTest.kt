@@ -180,13 +180,14 @@ class GridSizeTest {
 
     @Test fun columnsAreCappedPerFormFactor() {
         assertEquals(6, GridSize.maxColumns(360))
-        assertEquals(6, GridSize.maxColumns(599))
-        assertEquals(8, GridSize.maxColumns(600))
-        assertEquals(10, GridSize.maxColumns(840))
-        assertEquals(6, GridSize.clamp(9, 411))
+        // Wide phones scale past the old phone limit of 6: one column per 52 dp (#166).
+        assertEquals(11, GridSize.maxColumns(599))
+        assertEquals(11, GridSize.maxColumns(600))
+        assertEquals(16, GridSize.maxColumns(840))
+        assertEquals(7, GridSize.clamp(9, 411))
         assertEquals(1, GridSize.clamp(0, 411))
         assertNull(GridSize.clamp(null, 411))
-        assertEquals(6, GridSize.listColumns(GridSpec(8), autoSingleColumn = false, smallestWidthDp = 411))
+        assertEquals(7, GridSize.listColumns(GridSpec(8), autoSingleColumn = false, smallestWidthDp = 411))
     }
 
     @Test fun iconsShrinkOnlyAtHighColumnCounts() {

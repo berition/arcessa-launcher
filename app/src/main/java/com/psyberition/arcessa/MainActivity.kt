@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -99,6 +100,8 @@ import com.psyberition.arcessa.ui.HistoryScreen
 import com.psyberition.arcessa.ui.CardIconSize
 import com.psyberition.arcessa.ui.CardIconSizeLarge
 import com.psyberition.arcessa.ui.cardHeight
+import com.psyberition.arcessa.ui.CardSpacing
+import com.psyberition.arcessa.ui.TopContentExtraPadding
 import com.psyberition.arcessa.ui.SearchBarBottomMargin
 import com.psyberition.arcessa.ui.DockGap
 import com.psyberition.arcessa.ui.AboutWindow
@@ -1044,7 +1047,29 @@ private fun SettingsScreen(
     val dockShown = viewModel.dockShownSize
     val dockShownColumns = dockShown?.first
     val dockShownRows = dockShown?.second
-    val gridEnv = remember(smallestWidth, autoSingleColumn, dockRows, dockRowsAuto, dockRowsMax, dockFitPerRow, homeShownColumns, homeShownRows, dockShownColumns, dockShownRows, style.large) {
+    // The rows Auto gives the Grid home (#166): worked out as the home grid does it, from the grid area the
+    // Grid home last measured. Until it has (History or Minimal home, or Settings opened before it drew),
+    // the area is estimated from the screen, its insets, the search bar and the dock as last drawn.
+    val homeGridArea by viewModel.homeGridArea.collectAsState()
+    val homeSpec = gridSettings[GridSurface.Home]
+    val homeFixedColumns = GridSize.clamp(homeSpec.columns, smallestWidth)
+    val safeInsets = WindowInsets.safeDrawing.asPaddingValues()
+    val safeTopDp = safeInsets.calculateTopPadding().value
+    val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().value
+    val searchBarDp = barHeight.value
+    val dockIconDp = (if (style.large) CardIconSizeLarge else CardIconSize).value
+    val dockCardDp = cardHeight(if (style.large) CardIconSizeLarge else CardIconSize).value
+    val estimatedHomeArea = run {
+        val dockRowsDrawn = dockShownRows ?: 0
+        val dockDp = if (dockRowsDrawn > 0) dockCardDp * dockRowsDrawn + CardSpacing.value * (dockRowsDrawn - 1) + DockGap.value else 0f
+        val bottomDp = navBottomDp + SearchBarBottomMargin.value + searchBarDp + dockDp + CardSpacing.value * 2
+        configuration.screenWidthDp.toFloat() to
+            (configuration.screenHeightDp - safeTopDp - TopContentExtraPadding.value - bottomDp).coerceAtLeast(0f)
+    }
+    val homeArea = homeGridArea ?: estimatedHomeArea
+    val homeAutoRows = GridSize.homeAutoRows(homeArea.first, homeArea.second, homeFixedColumns, dockIconDp, homeSpec.labels)
+    val maxHomeRows = GridSize.maxHomeRows(configuration.screenHeightDp, homeAutoRows, homeSpec.rows)
+    val gridEnv = remember(smallestWidth, autoSingleColumn, dockRows, dockRowsAuto, dockRowsMax, dockFitPerRow, homeShownColumns, homeShownRows, dockShownColumns, dockShownRows, style.large, homeAutoRows, maxHomeRows) {
         GridEnv(
             maxColumns = viewModel.maxGridColumns(),
             smallestWidthDp = smallestWidth,
@@ -1058,6 +1083,8 @@ private fun SettingsScreen(
             dockShownColumns = dockShownColumns,
             dockShownRows = dockShownRows,
             largeIcons = style.large,
+            homeAutoRows = homeAutoRows,
+            maxHomeRows = maxHomeRows,
         )
     }
     val leftHanded by viewModel.leftHanded.collectAsState()

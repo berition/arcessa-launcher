@@ -529,6 +529,8 @@ class HomePageActions(
     val onLongClick: (HomeItem) -> Unit,
     /** The grid on screen: how many slots it has, and how many columns. */
     val onCapacity: (capacity: Int, columns: Int) -> Unit,
+    /** The Grid home's grid area on screen, width x height in dp (#166), so Settings can work out Auto rows. */
+    val onGridArea: (widthDp: Float, heightDp: Float) -> Unit = { _, _ -> },
     val onUndo: () -> Unit,
     val onDismissRemoval: (id: Long) -> Unit,
     /** An app was dropped onto a Home folder (#143): it goes into the folder (is tagged). */
@@ -631,6 +633,7 @@ fun FreeArrangeHome(
         val rowIcon = minOf(tileIcon, (cellHeight - if (labels) 18.dp else 12.dp).coerceAtLeast(24.dp))
         val capacity = rows * columns
         LaunchedEffect(capacity, columns, isCurrent) { if (isCurrent) homeActions.onCapacity(capacity, columns) }
+        LaunchedEffect(maxWidth, gridHeight, isCurrent) { if (isCurrent) homeActions.onGridArea(maxWidth.value, gridHeight.value) }
         // Free placement: every slot of the grid, null where it is empty. Slots past the grid aren't shown.
         val slots = remember(items, capacity) { List(capacity) { items.getOrNull(it) } }
         // Cells under a widget (#139): never a place for an item, and never empty.
