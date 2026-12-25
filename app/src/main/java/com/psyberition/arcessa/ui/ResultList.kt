@@ -43,6 +43,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -229,7 +230,7 @@ private fun ResultCard(
                         .background(Color.Black.copy(alpha = 0.45f))
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                     color = FolderNameOnMicroCards,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = cardLabelTextStyle(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -265,6 +266,21 @@ private fun ResultCard(
     }
 }
 
+/**
+ * The one text style of every card name tag (#176): the drawer and list cards' label, `bodyLarge`
+ * (16 sp). Grid home and the dock used the smaller styles of labels that sat under icons
+ * (`labelMedium`, 12 sp, and `labelSmall`, 11 sp) even after name tags moved beside the icon (#96),
+ * so their 1- and 2-column cards looked off next to the drawer.
+ */
+@Composable
+internal fun cardLabelTextStyle(): TextStyle = MaterialTheme.typography.bodyLarge
+
+/**
+ * How many lines a card name tag takes before an ellipsis, on every card surface: [CardTitleMaxLines].
+ * The card height ([cardHeight]) has room for that many lines of [cardLabelTextStyle].
+ */
+internal const val CardLabelMaxLines = CardTitleMaxLines
+
 @Composable
 private fun CardLabel(
     label: String,
@@ -278,9 +294,9 @@ private fun CardLabel(
         modifier = modifier,
         color = color,
         // The shadow helps white labels over the wallpaper; on a solid card it only muddies them.
-        style = MaterialTheme.typography.bodyLarge.let { if (onCard) it else it.copy(shadow = LabelShadow) },
+        style = cardLabelTextStyle().let { if (onCard) it else it.copy(shadow = LabelShadow) },
         textAlign = textAlign,
-        maxLines = CardTitleMaxLines,
+        maxLines = CardLabelMaxLines,
         overflow = TextOverflow.Ellipsis,
     )
 }
