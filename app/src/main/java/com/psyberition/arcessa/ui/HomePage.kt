@@ -605,7 +605,8 @@ fun FreeArrangeHome(
     val density = LocalDensity.current
     BoxWithConstraints(modifier.fillMaxSize()) {
         val top = contentPadding.calculateTopPadding()
-        val bottom = contentPadding.calculateBottomPadding()
+        // Kept above the history drag pill, which sits just above the dock (#174).
+        val bottom = contentPadding.calculateBottomPadding() + gridHomeBottomPillClearance()
         // Sized without the keyboard, which only stays up for a moment once a drag from search begins:
         // the grid must not shrink (and push items off) while it closes.
         val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
@@ -1108,8 +1109,24 @@ private fun widgetCellKey(index: Int): String = "\u0001widget:$index"
 private fun isWidgetCellKey(key: String): Boolean = key.startsWith('\u0001')
 
 /**
+ * Extra room kept under the Grid home grid so the bottom row of cards (and widgets) clears the history drag
+ * pill (#174). The pill's top is [HistoryHandleTop] above the grid's usual bottom edge, and cards and widgets
+ * are inset by half a card gap inside their cells, so this lifts the grid until the visible bottom edge of the
+ * bottom row sits one card gap ([CardSpacing]) above the pill. The rows share the shorter grid, so every column
+ * count, Auto or chosen rows, gets the same clearance.
+ *
+ * [historyPillAboveGrid] is true while the separate pill is drawn above the dock, as it is now. Once the pill
+ * moves into the indicator strip below the dock (#167), pass false: the clearance becomes 0 and the grid keeps
+ * its usual bottom edge.
+ */
+internal fun gridHomeBottomPillClearance(historyPillAboveGrid: Boolean = true): Dp =
+    if (historyPillAboveGrid) HistoryHandleTop + CardSpacing - CardSpacing / 2 else 0.dp
+
+/**
  * The row height of one Grid home page in an area of [maxWidth] x [maxHeight] with [contentPadding], worked out
  * as [FreeArrangeHome] does it, so the Undo offer drawn outside the pages sits above the bottom row (#148).
+ * The result is measured from the grid's bottom edge, which is [gridHomeBottomPillClearance] above
+ * [contentPadding]'s bottom, so callers add that clearance too.
  */
 @Composable
 internal fun gridHomeCellHeight(
@@ -1122,7 +1139,7 @@ internal fun gridHomeCellHeight(
     labels: Boolean,
 ): Dp {
     val top = contentPadding.calculateTopPadding()
-    val bottom = contentPadding.calculateBottomPadding()
+    val bottom = contentPadding.calculateBottomPadding() + gridHomeBottomPillClearance()
     val imeBottom = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
     val gridHeight = (maxHeight - top - (bottom - imeBottom).coerceAtLeast(0.dp)).coerceAtLeast(0.dp)
     val columns = fixedColumns?.coerceAtLeast(1)
