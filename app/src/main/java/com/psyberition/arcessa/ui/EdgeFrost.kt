@@ -107,12 +107,24 @@ internal fun frostDistanceFromEnd(lastItemTopPx: Float?, restTopPx: Float): Floa
 }
 
 /**
- * Visual top of a list item, in px from the top of the list. A reversed list measures
- * [offsetPx] from the bottom, so its visual top is the viewport height minus the offset and the
- * item size (#170).
+ * Visual top of a list item, in px from the top of the list.
+ *
+ * [LazyListItemInfo.offset][androidx.compose.foundation.lazy.LazyListItemInfo.offset] is relative
+ * to the content start, [beforeContentPaddingPx] inward from the start edge, and the content area
+ * ends at [viewportEndOffsetPx] (the viewport size minus the before content padding). A reversed
+ * list measures [offsetPx] from the content end, so its visual top is [viewportEndOffsetPx] minus
+ * the offset and the item size. Using the viewport height instead would be off by the before
+ * content padding, which in a reversed list is the bottom padding (#170).
  */
-internal fun frostItemVisualTop(offsetPx: Int, sizePx: Int, viewportHeightPx: Int, reverseLayout: Boolean): Float =
-    if (reverseLayout) (viewportHeightPx - offsetPx - sizePx).toFloat() else offsetPx.toFloat()
+internal fun frostItemVisualTop(
+    offsetPx: Int,
+    sizePx: Int,
+    viewportEndOffsetPx: Int,
+    beforeContentPaddingPx: Int,
+    reverseLayout: Boolean,
+): Float =
+    if (reverseLayout) (viewportEndOffsetPx - offsetPx - sizePx).toFloat()
+    else (offsetPx + beforeContentPaddingPx).toFloat()
 
 /**
  * 0 when the grid rests at either end (a full page at rest, #151), rising smoothly to 1 once it
@@ -315,7 +327,13 @@ private fun frostScrollProgress(state: LazyListState, topRestPx: Float, rampPx: 
     // In a reversed list the padding after the last row is the top content padding.
     val restTop = if (info.reverseLayout) info.afterContentPadding.toFloat() else topRestPx
     val lastTop = last?.let {
-        frostItemVisualTop(it.offset, it.size, info.viewportSize.height, info.reverseLayout)
+        frostItemVisualTop(
+            it.offset,
+            it.size,
+            info.viewportEndOffset,
+            info.beforeContentPadding,
+            info.reverseLayout,
+        )
     }
     val fromEnd = frostDistanceFromEnd(lastTop, restTop)
     return frostScrollProgress(fromStart, fromEnd, rampPx)

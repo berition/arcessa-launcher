@@ -58,16 +58,58 @@ class EdgeFrostScrollTest {
     }
 
     @Test fun reversedListOffsetIsTurnedIntoTheVisualTop() {
-        // Viewport 2000px, last row 150px tall resting with its top at the 100px top padding:
-        // a reversed list reports its offset from the bottom, 2000 - 100 - 150 = 1750.
-        assertEquals(100f, frostItemVisualTop(1750, 150, 2000, reverseLayout = true), 0f)
-        assertEquals(0f, frostDistanceFromEnd(frostItemVisualTop(1750, 150, 2000, true), 100f), 0f)
-        assertEquals(0f, frostScrollProgress(900f, frostDistanceFromEnd(frostItemVisualTop(1750, 150, 2000, true), 100f), ramp), 0f)
+        // Viewport 2000px with no content padding, so the viewport end offset is 2000.
+        // Last row 150px tall resting with its top at the 100px top padding: a reversed list
+        // reports its offset from the content end, 2000 - 100 - 150 = 1750.
+        assertEquals(100f, frostItemVisualTop(1750, 150, 2000, 0, reverseLayout = true), 0f)
+        assertEquals(0f, frostDistanceFromEnd(frostItemVisualTop(1750, 150, 2000, 0, true), 100f), 0f)
+        assertEquals(0f, frostScrollProgress(900f, frostDistanceFromEnd(frostItemVisualTop(1750, 150, 2000, 0, true), 100f), ramp), 0f)
         // Scrolled 40px away from the top end.
-        assertEquals(140f, frostItemVisualTop(1710, 150, 2000, reverseLayout = true), 0f)
-        assertEquals(40f, frostDistanceFromEnd(frostItemVisualTop(1710, 150, 2000, true), 100f), 0f)
-        // Not reversed: the offset is already the visual top.
-        assertEquals(100f, frostItemVisualTop(100, 150, 2000, reverseLayout = false), 0f)
+        assertEquals(140f, frostItemVisualTop(1710, 150, 2000, 0, reverseLayout = true), 0f)
+        assertEquals(40f, frostDistanceFromEnd(frostItemVisualTop(1710, 150, 2000, 0, true), 100f), 0f)
+        // Not reversed: the offset is already the visual top when there is no before padding.
+        assertEquals(100f, frostItemVisualTop(100, 150, 2000, 0, reverseLayout = false), 0f)
+    }
+
+    @Test fun reversedListAtTopRestReturnsZeroWithBottomPadding() {
+        // Reversed grid: viewport 2000px, 100px top padding (after content padding) and 300px
+        // bottom padding (before content padding, search bar + dock). The viewport end offset is
+        // 2000 - 300 = 1700. At top rest the last row's bottom sits at the end of the content,
+        // offset + size = 1700 - 100 = 1600, so its offset is 1450.
+        val viewportEnd = 1700
+        val beforePadding = 300
+        val topPadding = 100f
+        val lastTop = frostItemVisualTop(1450, 150, viewportEnd, beforePadding, reverseLayout = true)
+        assertEquals(topPadding, lastTop, 0f)
+        assertEquals(0f, frostDistanceFromEnd(lastTop, topPadding), 0f)
+        // Resting at the top end: the frost stays at rest even though the list is far from its start.
+        assertEquals(0f, frostScrollProgress(900f, frostDistanceFromEnd(lastTop, topPadding), ramp), 0f)
+    }
+
+    @Test fun reversedListScrolledOffTheTopWithBottomPadding() {
+        val viewportEnd = 1700
+        val beforePadding = 300
+        val topPadding = 100f
+        // Scrolled 40px away from the top end: the last row moved down, offset 1410.
+        val down = frostItemVisualTop(1410, 150, viewportEnd, beforePadding, reverseLayout = true)
+        assertEquals(140f, down, 0f)
+        assertEquals(40f, frostDistanceFromEnd(down, topPadding), 0f)
+        // Scrolled past the top rest the other way by 40px: the last row moved up, offset 1490.
+        val up = frostItemVisualTop(1490, 150, viewportEnd, beforePadding, reverseLayout = true)
+        assertEquals(60f, up, 0f)
+        assertEquals(40f, frostDistanceFromEnd(up, topPadding), 0f)
+        // Scrolled a full ramp away from the top end, offset 1450 - 72.
+        val far = frostItemVisualTop(1450 - 72, 150, viewportEnd, beforePadding, reverseLayout = true)
+        assertEquals(1f, frostScrollProgress(900f, frostDistanceFromEnd(far, topPadding), ramp), 1e-6f)
+        // Last row off screen: far from the top end.
+        assertEquals(1f, frostScrollProgress(900f, frostDistanceFromEnd(null, topPadding), ramp), 0f)
+    }
+
+    @Test fun nonReversedListAddsTheBeforeContentPadding() {
+        // Not reversed: the offset is measured from the content start, below the 80px top padding.
+        assertEquals(100f, frostItemVisualTop(20, 150, 1920, 80, reverseLayout = false), 0f)
+        assertEquals(80f, frostItemVisualTop(0, 150, 1920, 80, reverseLayout = false), 0f)
+        assertEquals(0f, frostDistanceFromEnd(frostItemVisualTop(0, 150, 1920, 80, false), 80f), 0f)
     }
 
     @Test fun activeExtentStopsAtRestingEdgeAtRestAndReachesFullStripWhenScrolled() {
