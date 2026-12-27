@@ -15,6 +15,7 @@ import com.psyberition.arcessa.data.HomeLayout
 import com.psyberition.arcessa.data.HomePages
 import com.psyberition.arcessa.data.ItemKeys
 import com.psyberition.arcessa.data.LinkState
+import com.psyberition.arcessa.data.SearchAppShortcuts
 import com.psyberition.arcessa.data.ShortcutEntry
 import com.psyberition.arcessa.data.filterByLabel
 
@@ -278,26 +279,38 @@ class Directory(
         (if (query.isBlank()) apps else filterByLabel(apps, query, { it.label }, tags = { it.tags })).map(::AppItem)
 
     /**
-     * The results for [query]. A blank query shows just the visible apps. Otherwise apps, then
-     * contacts, then shortcuts, then system settings pages. Hidden apps are left out, including when the query names them.
+     * The results for [query]. A blank query shows just the visible apps. Otherwise apps, each followed
+     * by all of its own shortcuts (#222), then contacts, then the shortcuts whose label matches, then
+     * system settings pages. Hidden apps are left out, including when the query names them.
      * Linked shortcuts and linked secondary contacts are hidden (they live on their primary
      * contact's card), and a contact also matches the names of what is linked to it, except a
-     * hidden app's name.
+     * hidden app's name. A shortcut listed beside its app is not listed again among the label matches.
      */
     fun results(query: String): List<HomeItem> {
         if (query.isBlank()) return visibleApps().map(::AppItem)
         val out = ArrayList<HomeItem>()
-        matchingApps(query).mapTo(out, ::AppItem)
+        val shownShortcuts = shortcuts.filter { it.key !in hidden && it.packageName !in concealedPackages }
+        val matchedApps = matchingApps(query)
+        val beside = SearchAppShortcuts.indexesAfterApps(
+            matchedApps.map { SearchAppShortcuts.Owner(it.componentName.packageName, it.user.hashCode()) },
+            shownShortcuts.map { SearchAppShortcuts.Owner(it.packageName, it.user.hashCode()) },
+        )
+        val placed = HashSet<String>()
+        matchedApps.forEachIndexed { index, app ->
+            out += AppItem(app)
+            for (shortcutIndex in beside[index]) {
+                val shortcut = shownShortcuts[shortcutIndex]
+                if (placed.add(shortcut.key)) out += ShortcutItem(shortcut)
+            }
+        }
         val visibleContacts = contacts.filter { it.key !in hidden }
         filterByLabel(
             visibleContacts, query, { it.name },
             { c -> links.childrenOf(c.key).filterNot(::isConcealed).mapNotNull(::labelOf) },
         ).mapTo(out) { contactItem(it) }
-        filterByLabel(
-            shortcuts.filter { it.key !in hidden && it.packageName !in concealedPackages },
-            query,
-            { it.label },
-        ).mapTo(out, ::ShortcutItem)
+        filterByLabel(shownShortcuts, query, { it.label })
+            .filter { it.key !in placed }
+            .mapTo(out, ::ShortcutItem)
         DeviceSettings.search(deviceSettings, query).mapTo(out, ::DeviceSettingItem)
         matchingFolders(query).mapTo(out) { it }
         return out
