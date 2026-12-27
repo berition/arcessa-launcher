@@ -190,6 +190,7 @@ Pressing Home returns to the home page and clears the search.
 
 **Search**
 - Matches app names, your own tags and (optionally) contacts and app shortcuts. Name matches rank above tag-only matches.
+- When an app matches, all of that app's shortcuts are listed right after it (with App shortcuts on), even shortcuts whose own name doesn't match. A shortcut shown beside its app isn't repeated further down.
 - Make and manage tags in Settings > Organization > Tags. Folders on Home are tags too, so this is also where you manage folders. Tap a tag to open the drawer in edit mode, then tap apps to add or remove them.
 - Choose which apps appear in the search apps bar and which one is the default search.
 
