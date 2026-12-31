@@ -960,8 +960,9 @@ internal fun rememberSettingsCategoryListStates(query: String, searchState: Lazy
     var previousQuery by rememberSaveable { mutableStateOf(query) }
     LaunchedEffect(query) {
         if (previousQuery != query) {
-            searchState.scrollToItem(0)
-            states.values.forEach { it.scrollToItem(0) }
+            // Reset lists that aren't laid out too; scrollToItem would wait for their first layout.
+            searchState.requestScrollToItem(0)
+            states.values.forEach { it.requestScrollToItem(0) }
             previousQuery = query
         }
     }
