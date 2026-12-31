@@ -36,6 +36,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import com.psyberition.arcessa.data.HandOrder
+import kotlin.math.abs
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
@@ -48,6 +52,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -856,3 +862,91 @@ internal fun switchShape(corners: CardCorners?, outerRight: Boolean, height: Dp)
     }
 }
 
+/** Page index of [category] in the Settings pager, or -1. */
+internal fun settingsCategoryPage(category: SettingsCategory): Int =
+    SettingsCategory.entries.indexOf(category)
+
+/**
+ * Adjacent category jumps animate smoothly; jumping 2+ pages snaps straight to the target
+ * so intermediate pages can never settle or pre-jump (#195).
+ */
+internal fun settingsPagerUsesAnimation(fromPage: Int, toPage: Int): Boolean =
+    abs(toPage - fromPage) <= 1
+
+/**
+ * Single entry point for moving the Settings category pager to [target] (#195).
+ */
+internal suspend fun jumpSettingsPager(pager: PagerState, target: Int) {
+    if (target !in SettingsCategory.entries.indices) return
+    if (settingsPagerUsesAnimation(pager.currentPage, target) &&
+        settingsPagerUsesAnimation(pager.settledPage, target)
+    ) {
+        pager.animateScrollToPage(target)
+    } else {
+        pager.scrollToPage(target)
+    }
+}
+
+/**
+ * The Settings category pager (#104, #109, #195).
+ *
+ * [modifier] (including [Modifier.edgeFrost]) is applied ONCE to the pager itself, never to
+ * individual pages, because [Modifier.edgeFrost] owns a single graphics layer.
+ */
+@Composable
+internal fun SettingsBrowsePager(
+    all: List<SettingEntry>,
+    handlers: SettingsHandlers,
+    pager: PagerState,
+    categoryListStates: Map<String, LazyListState>,
+    leftHanded: Boolean,
+    columns: Int,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    val categories = SettingsCategory.entries
+    HorizontalPager(
+        state = pager,
+        modifier = modifier,
+        reverseLayout = HandOrder.mirrored(leftHanded),
+        beyondViewportPageCount = 1,
+        key = { categories[it].id },
+    ) { page ->
+        val category = categories[page]
+        val entries = remember(all, category) { settingsOf(all, category) }
+        SettingsList(
+            entries = entries,
+            handlers = handlers,
+            state = categoryListStates.getValue(category.id),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+            columns = columns,
+        )
+    }
+}
+
+/**
+ * Each Settings category's own list state, saved by category id so scroll positions survive
+ * recreation such as rotation (#180, #195). Changing the search query returns every list to its start.
+ */
+@Composable
+internal fun rememberSettingsCategoryListStates(query: String, searchState: LazyListState): Map<String, LazyListState> {
+    val created = LinkedHashMap<String, LazyListState>()
+    for (category in SettingsCategory.entries) {
+        created[category.id] = rememberSaveable(saver = LazyListState.Saver, key = "SettingsList/" + category.id) {
+            LazyListState()
+        }
+    }
+    val states: Map<String, LazyListState> = remember { created }
+    // Saved too, so restoring the screen doesn't reset the restored scroll positions.
+    var previousQuery by rememberSaveable { mutableStateOf(query) }
+    LaunchedEffect(query) {
+        if (previousQuery != query) {
+            // Reset lists that aren't laid out too; scrollToItem would wait for their first layout.
+            searchState.requestScrollToItem(0)
+            states.values.forEach { it.requestScrollToItem(0) }
+            previousQuery = query
+        }
+    }
+    return states
+}
