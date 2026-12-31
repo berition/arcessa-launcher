@@ -52,6 +52,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -921,4 +923,29 @@ internal fun SettingsBrowsePager(
             columns = columns,
         )
     }
+}
+
+/**
+ * Each Settings category's own list state, saved by category id so scroll positions survive
+ * recreation such as rotation (#180, #195). Changing the search query returns every list to its start.
+ */
+@Composable
+internal fun rememberSettingsCategoryListStates(query: String, searchState: LazyListState): Map<String, LazyListState> {
+    val created = LinkedHashMap<String, LazyListState>()
+    for (category in SettingsCategory.entries) {
+        created[category.id] = rememberSaveable(saver = LazyListState.Saver, key = "SettingsList/" + category.id) {
+            LazyListState()
+        }
+    }
+    val states: Map<String, LazyListState> = remember { created }
+    // Saved too, so restoring the screen doesn't reset the restored scroll positions.
+    var previousQuery by rememberSaveable { mutableStateOf(query) }
+    LaunchedEffect(query) {
+        if (previousQuery != query) {
+            searchState.scrollToItem(0)
+            states.values.forEach { it.scrollToItem(0) }
+            previousQuery = query
+        }
+    }
+    return states
 }
