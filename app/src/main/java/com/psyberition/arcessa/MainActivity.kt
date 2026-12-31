@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -155,6 +154,7 @@ import com.psyberition.arcessa.ui.DockOrderDialog
 import com.psyberition.arcessa.ui.HomeModeDialog
 import com.psyberition.arcessa.ui.SettingsBrowsePager
 import com.psyberition.arcessa.ui.jumpSettingsPager
+import com.psyberition.arcessa.ui.rememberSettingsCategoryListStates
 import com.psyberition.arcessa.ui.settingsCategoryPage
 import com.psyberition.arcessa.ui.DockFullSnackbar
 import com.psyberition.arcessa.data.GridEnv
@@ -1123,7 +1123,7 @@ private fun SettingsScreen(
 
     // The search-options dialog is its own window and handles Back itself.
     BackHandler(onBack = onBack)
-    val categoryListStates = remember { SettingsCategory.entries.associate { it.id to LazyListState() } }
+    val categoryListStates = rememberSettingsCategoryListStates(query, gridState)
     var categoryJumpJob by remember { mutableStateOf<Job?>(null) }
     fun jumpToCategory(category: SettingsCategory, resetScroll: Boolean = false) {
         val target = settingsCategoryPage(category)
@@ -1138,10 +1138,6 @@ private fun SettingsScreen(
     // category's own list at the top, where its label sits (the bottom). Used by the category switcher (#179).
     fun selectSettingsCategory(category: SettingsCategory) {
         jumpToCategory(category, resetScroll = true)
-    }
-    LaunchedEffect(query) {
-        gridState.scrollToItem(0)
-        categoryListStates.values.forEach { it.scrollToItem(0) }
     }
     // Opened from a prompt (the dock is full): scroll to the row it names, then forget it.
     val settingsFocus by viewModel.settingsFocus.collectAsState()
