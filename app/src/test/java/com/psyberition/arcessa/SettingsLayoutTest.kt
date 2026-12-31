@@ -41,8 +41,9 @@ class SettingsLayoutTest {
         }
         // It sits in the Dock category, between the Home and History categories.
         val ids = entries().map { it.id }
-        assertTrue(ids.indexOf(SettingId.DockOrder) < ids.indexOf("header_dock"))
-        assertTrue(ids.indexOf(SettingId.DockOrder) > ids.indexOf("header_home"))
+        // Each category's header comes before its rows (#179).
+        assertTrue(ids.indexOf(SettingId.DockOrder) > ids.indexOf("header_dock"))
+        assertTrue(ids.indexOf(SettingId.DockOrder) < ids.indexOf("header_search"))
     }
 
 

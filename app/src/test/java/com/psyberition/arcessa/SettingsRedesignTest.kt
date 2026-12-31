@@ -1,5 +1,7 @@
 package com.psyberition.arcessa
 
+import com.psyberition.arcessa.data.CategoryDock
+import com.psyberition.arcessa.data.HandOrder
 import com.psyberition.arcessa.data.CardBackground
 import com.psyberition.arcessa.data.GridSettings
 import com.psyberition.arcessa.data.GridSurface
@@ -11,7 +13,9 @@ import com.psyberition.arcessa.ui.SettingId
 import com.psyberition.arcessa.ui.SettingKind
 import com.psyberition.arcessa.ui.buildSettingEntries
 import com.psyberition.arcessa.ui.filterSettings
+import com.psyberition.arcessa.ui.settingsCategoryPage
 import com.psyberition.arcessa.ui.settingsOf
+import com.psyberition.arcessa.ui.settingsPagerUsesAnimation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -49,11 +53,13 @@ class SettingsRedesignTest {
     }
 
     @Test
-    fun eachCategoryEndsWithItsHeaderOnTop() {
+    fun eachCategoryStartsWithItsHeaderAtTheBottom() {
+        // #179: the reversed list draws index 0 at the bottom, between the category dock and the rows.
         for (category in SettingsCategory.entries) {
             val rows = settingsOf(all(), category)
-            assertEquals(SettingKind.Header, rows.last().kind)
-            assertEquals(category.label, rows.last().title)
+            assertEquals(SettingKind.Header, rows.first().kind)
+            assertEquals(category.label, rows.first().title)
+            assertEquals(1, rows.count { it.kind == SettingKind.Header })
         }
     }
 
@@ -120,6 +126,43 @@ class SettingsRedesignTest {
         assertFalse(all().any { it.id == SettingId.ImportExport })
         val rows = all(importExport = true)
         assertEquals(SettingsCategory.System, rows.first { it.id == SettingId.ImportExport }.category)
+    }
+
+    @Test
+    fun settingsPagerAnimatesOnlyAdjacentPageJumps() {
+        assertTrue(settingsPagerUsesAnimation(fromPage = 0, toPage = 0))
+        assertTrue(settingsPagerUsesAnimation(fromPage = 0, toPage = 1))
+        assertTrue(settingsPagerUsesAnimation(fromPage = 4, toPage = 3))
+        // Multi-page jumps snap straight to the target so intermediate pages cannot settle (#195).
+        assertFalse(settingsPagerUsesAnimation(fromPage = 0, toPage = 2))
+        assertFalse(settingsPagerUsesAnimation(fromPage = 0, toPage = 4))
+        assertFalse(settingsPagerUsesAnimation(fromPage = 9, toPage = 0))
+    }
+
+    @Test
+    fun everyDisplayedCategoryButtonMapsToItsOwnPagerPage() {
+        // Each dock button maps to its own index in SettingsCategory.entries across every page split
+        // and both handedness modes (#195).
+        val seen = mutableListOf<SettingsCategory>()
+        for (perPage in 1..SettingsCategory.entries.size) {
+            for (leftHanded in listOf(false, true)) {
+                val displayed = CategoryDock.pages(perPage).flatMap { HandOrder.arrange(it, leftHanded) }
+                assertEquals(SettingsCategory.entries.toSet(), displayed.toSet())
+                assertEquals(SettingsCategory.entries.size, displayed.size)
+                for (category in displayed) {
+                    val page = settingsCategoryPage(category)
+                    assertEquals(category, SettingsCategory.entries[page])
+                }
+                if (perPage == 5 && !leftHanded) seen += displayed
+            }
+        }
+        assertEquals(SettingsCategory.entries.size, seen.size)
+    }
+
+    @Test
+    fun dockCategoryMapsToPageFour() {
+        assertEquals(4, settingsCategoryPage(SettingsCategory.Dock))
+        assertEquals(SettingsCategory.Dock, SettingsCategory.entries[settingsCategoryPage(SettingsCategory.Dock)])
     }
 
     @Test
