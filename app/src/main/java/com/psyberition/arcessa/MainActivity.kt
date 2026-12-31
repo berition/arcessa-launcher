@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,9 +43,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -65,6 +64,7 @@ import com.psyberition.arcessa.data.HandOrder
 import com.psyberition.arcessa.data.DockRows
 import com.psyberition.arcessa.data.IconPacks
 import com.psyberition.arcessa.data.Wallpapers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.psyberition.arcessa.ui.WallpaperTargetDialog
 import com.psyberition.arcessa.data.SurfaceStyle
@@ -153,6 +153,9 @@ import com.psyberition.arcessa.ui.withBorder
 import com.psyberition.arcessa.ui.SurfaceStyleDialog
 import com.psyberition.arcessa.ui.DockOrderDialog
 import com.psyberition.arcessa.ui.HomeModeDialog
+import com.psyberition.arcessa.ui.SettingsBrowsePager
+import com.psyberition.arcessa.ui.jumpSettingsPager
+import com.psyberition.arcessa.ui.settingsCategoryPage
 import com.psyberition.arcessa.ui.DockFullSnackbar
 import com.psyberition.arcessa.data.GridEnv
 import com.psyberition.arcessa.data.GridSize
@@ -1100,20 +1103,16 @@ private fun SettingsScreen(
             importExport = true,
         )
     }
-    // Browsing shows one category; searching searches every category, filtered by the categories tapped.
-    var browseId by rememberSaveable { mutableStateOf(SettingsCategory.General.id) }
-    val browse = SettingsCategory.byId(browseId) ?: SettingsCategory.General
-    // Move the browsed Settings category to [category] and start its list at the top, where its label
-    // sits (the bottom). Used by the category switcher (#179). While browsing, the current page's list
-    // is gridState. #225 reimplements this on its single pager jump and per-category list states.
-    fun selectSettingsCategory(category: SettingsCategory) {
-        browseId = category.id
-        scope.launch { gridState.scrollToItem(0) }
-    }
+    // Single source of truth for the browsed Settings category (#195): the pager's own state.
+    val categories = SettingsCategory.entries
+    val settingsPager = rememberPagerState(initialPage = 0, pageCount = { categories.size })
+    val currentCategory = categories[settingsPager.currentPage.coerceIn(0, categories.lastIndex)]
     var filterIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     val filters = remember(filterIds) { filterIds.mapNotNull { SettingsCategory.byId(it) }.toSet() }
     val searching = query.isNotBlank()
-    val visible = remember(all, query, browse, filters) { if (query.isBlank()) settingsOf(all, browse) else filterSettings(all, query, filters) }
+    val visible = remember(all, query, currentCategory, filters) {
+        if (query.isBlank()) settingsOf(all, currentCategory) else filterSettings(all, query, filters)
+    }
     // The row whose context window is open (Surface style, Name tags, Grid size, Wallpaper, Updates, Send feedback, About).
     var windowId by rememberSaveable { mutableStateOf<String?>(null) }
     fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
@@ -1124,15 +1123,44 @@ private fun SettingsScreen(
 
     // The search-options dialog is its own window and handles Back itself.
     BackHandler(onBack = onBack)
-    LaunchedEffect(query) { gridState.scrollToItem(0) }
+    val categoryListStates = remember { SettingsCategory.entries.associate { it.id to LazyListState() } }
+    var categoryJumpJob by remember { mutableStateOf<Job?>(null) }
+    fun jumpToCategory(category: SettingsCategory, resetScroll: Boolean = false) {
+        val target = settingsCategoryPage(category)
+        if (target !in categories.indices) return
+        categoryJumpJob?.cancel()
+        categoryJumpJob = scope.launch {
+            jumpSettingsPager(settingsPager, target)
+            if (resetScroll) categoryListStates[category.id]?.scrollToItem(0)
+        }
+    }
+    // Move the browsed Settings category to [category] through the single pager jump, and start that
+    // category's own list at the top, where its label sits (the bottom). Used by the category switcher (#179).
+    fun selectSettingsCategory(category: SettingsCategory) {
+        jumpToCategory(category, resetScroll = true)
+    }
+    LaunchedEffect(query) {
+        gridState.scrollToItem(0)
+        categoryListStates.values.forEach { it.scrollToItem(0) }
+    }
     // Opened from a prompt (the dock is full): scroll to the row it names, then forget it.
     val settingsFocus by viewModel.settingsFocus.collectAsState()
-    LaunchedEffect(settingsFocus, visible) {
+    LaunchedEffect(settingsFocus, query, all) {
         val target = settingsFocus ?: return@LaunchedEffect
-        all.firstOrNull { it.id == target }?.let { if (query.isBlank() && it.category != browse) browseId = it.category.id }
-        val index = visible.indexOfFirst { it.id == target }
-        if (index >= 0) gridState.scrollToItem(index)
-        if (index >= 0 || query.isNotBlank()) viewModel.consumeSettingsFocus()
+        val focused = all.firstOrNull { it.id == target }
+        if (query.isBlank() && focused != null) {
+            val targetPage = settingsCategoryPage(focused.category)
+            if (targetPage in categories.indices && settingsPager.currentPage != targetPage) {
+                settingsPager.scrollToPage(targetPage)
+            }
+            val index = settingsOf(all, focused.category).indexOfFirst { it.id == target }
+            if (index >= 0) categoryListStates[focused.category.id]?.scrollToItem(index)
+            viewModel.consumeSettingsFocus()
+        } else if (query.isNotBlank()) {
+            val index = visible.indexOfFirst { it.id == target }
+            if (index >= 0) gridState.scrollToItem(index)
+            viewModel.consumeSettingsFocus()
+        }
     }
 
     when (dialog) {
@@ -1444,7 +1472,7 @@ private fun SettingsScreen(
     LaunchedEffect(searching) { if (searching) categorySwitcherOpen = false }
     if (categorySwitcherOpen && !searching) {
         CategorySwitcherWindow(
-            current = browse,
+            current = currentCategory,
             onSelect = { picked ->
                 categorySwitcherOpen = false
                 selectSettingsCategory(picked)
@@ -1628,8 +1656,8 @@ private fun SettingsScreen(
         pageIndicator = { CategoryDockDots(categoryDots) },
         dock = {
             CategoryDockBar(
-                selected = if (searching) filters else setOf(browse),
-                focus = if (searching) null else browse,
+                selected = if (searching) filters else setOf(currentCategory),
+                focus = if (searching) null else currentCategory,
                 iconStyle = style,
                 pager = categoryPager,
                 dots = categoryDots,
@@ -1637,7 +1665,7 @@ private fun SettingsScreen(
                     if (searching) {
                         filterIds = CategoryDock.toggle(filters, tapped).map { it.id }
                     } else {
-                        browseId = tapped.id
+                        jumpToCategory(tapped)
                     }
                 },
             )
@@ -1657,27 +1685,18 @@ private fun SettingsScreen(
             // #104: swiping left or right moves between categories, in category order, stopping at the ends.
             // #109: the pages run the same way as the category buttons, from the thumb side (right to left when
             // right-handed), so swiping toward the next button moves to that category in both handedness modes.
-            // Reuses the Grid home pager; rows with their own horizontal gesture (the three-way toggle) consume it first.
-            val categories = SettingsCategory.entries
-            val pager = rememberPagerState(initialPage = categories.indexOf(browse).coerceAtLeast(0), pageCount = { categories.size })
-            LaunchedEffect(pager) {
-                snapshotFlow { pager.settledPage }.collect { page -> browseId = categories[page.coerceIn(0, categories.lastIndex)].id }
-            }
-            LaunchedEffect(browse) {
-                val target = categories.indexOf(browse)
-                if (target >= 0 && target != pager.currentPage && !pager.isScrollInProgress) pager.animateScrollToPage(target)
-            }
-            HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), reverseLayout = HandOrder.mirrored(leftHanded), key = { categories[it].id }) { page ->
-                SettingsList(
-                    entries = remember(all, categories[page]) { settingsOf(all, categories[page]) },
-                    handlers = handlers,
-                    state = if (page == pager.currentPage) gridState else rememberLazyListState(),
-                    modifier = frost,
-                    contentPadding = padding,
-                    columns = settingsColumns,
-                    onCategoryLabel = { categorySwitcherOpen = true },
-                )
-            }
+            // Apply frost ONCE to the pager itself, never inside each page (#195).
+            SettingsBrowsePager(
+                all = all,
+                handlers = handlers,
+                pager = settingsPager,
+                categoryListStates = categoryListStates,
+                leftHanded = leftHanded,
+                columns = settingsColumns,
+                contentPadding = padding,
+                onCategoryLabel = { categorySwitcherOpen = true },
+                modifier = frost.fillMaxSize(),
+            )
         }
     }
 }

@@ -138,6 +138,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
 }
 
 // Keep assembleRelease and the release script on github, play and fdroid. The demo APK is debug-signed.
@@ -160,6 +166,9 @@ dependencies {
     implementation(libs.androidx.biometric)
 
     testImplementation(libs.junit)
+    testImplementation("org.robolectric:robolectric:4.14.1")
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     // Real org.json for the updater's release-parsing tests (the Android stubs throw on the JVM).
     "testGithubImplementation"("org.json:json:20240303")
 }

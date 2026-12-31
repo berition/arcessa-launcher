@@ -36,6 +36,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import com.psyberition.arcessa.data.HandOrder
+import kotlin.math.abs
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -872,3 +876,67 @@ internal fun switchShape(corners: CardCorners?, outerRight: Boolean, height: Dp)
     }
 }
 
+/** Page index of [category] in the Settings pager, or -1. */
+internal fun settingsCategoryPage(category: SettingsCategory): Int =
+    SettingsCategory.entries.indexOf(category)
+
+/**
+ * Adjacent category jumps animate smoothly; jumping 2+ pages snaps straight to the target
+ * so intermediate pages can never settle or pre-jump (#195).
+ */
+internal fun settingsPagerUsesAnimation(fromPage: Int, toPage: Int): Boolean =
+    abs(toPage - fromPage) <= 1
+
+/**
+ * Single entry point for moving the Settings category pager to [target] (#195).
+ */
+internal suspend fun jumpSettingsPager(pager: PagerState, target: Int) {
+    if (target !in SettingsCategory.entries.indices) return
+    if (settingsPagerUsesAnimation(pager.currentPage, target) &&
+        settingsPagerUsesAnimation(pager.settledPage, target)
+    ) {
+        pager.animateScrollToPage(target)
+    } else {
+        pager.scrollToPage(target)
+    }
+}
+
+/**
+ * The Settings category pager (#104, #109, #195).
+ *
+ * [modifier] (including [Modifier.edgeFrost]) is applied ONCE to the pager itself, never to
+ * individual pages, because [Modifier.edgeFrost] owns a single graphics layer.
+ */
+@Composable
+internal fun SettingsBrowsePager(
+    all: List<SettingEntry>,
+    handlers: SettingsHandlers,
+    pager: PagerState,
+    categoryListStates: Map<String, LazyListState>,
+    leftHanded: Boolean,
+    columns: Int,
+    contentPadding: PaddingValues,
+    onCategoryLabel: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val categories = SettingsCategory.entries
+    HorizontalPager(
+        state = pager,
+        modifier = modifier,
+        reverseLayout = HandOrder.mirrored(leftHanded),
+        beyondViewportPageCount = 1,
+        key = { categories[it].id },
+    ) { page ->
+        val category = categories[page]
+        val entries = remember(all, category) { settingsOf(all, category) }
+        SettingsList(
+            entries = entries,
+            handlers = handlers,
+            state = categoryListStates.getValue(category.id),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+            columns = columns,
+            onCategoryLabel = onCategoryLabel,
+        )
+    }
+}

@@ -6,6 +6,7 @@ import com.psyberition.arcessa.ui.AppInfo
 import com.psyberition.arcessa.ui.SettingKind
 import com.psyberition.arcessa.ui.buildSettingEntries
 import com.psyberition.arcessa.ui.filterSettings
+import com.psyberition.arcessa.ui.settingsCategoryPage
 import com.psyberition.arcessa.ui.settingsOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -69,5 +70,14 @@ class SettingsCategorySwitcherTest {
                 assertTrue(rows.drop(1).all { it.category == picked })
             }
         }
+    }
+
+    @Test
+    fun pickingACategoryInTheSwitcherMapsToThatCategorysOwnPage() {
+        for (picked in SettingsCategory.entries) {
+            val page = settingsCategoryPage(picked)
+            assertEquals(picked.name, picked, SettingsCategory.entries[page])
+        }
+        assertEquals(SettingsCategory.Dock, SettingsCategory.entries[settingsCategoryPage(SettingsCategory.Dock)])
     }
 }
