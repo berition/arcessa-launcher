@@ -51,7 +51,7 @@ class SettingsScrollRestorationTest {
             scope = rememberCoroutineScope()
             setQuery = { query = it }
             Column {
-                for (category in listOf(SettingsCategory.General, SettingsCategory.Dock)) {
+                for (category in listOf(SettingsCategory.General, SettingsCategory.Dock, SettingsCategory.Home)) {
                     LazyColumn(
                         state = states.getValue(category.id),
                         modifier = Modifier.fillMaxWidth().height(200.dp),
