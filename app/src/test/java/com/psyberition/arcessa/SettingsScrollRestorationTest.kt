@@ -59,6 +59,9 @@ class SettingsScrollRestorationTest {
                         items(30) { Box(Modifier.size(60.dp)) }
                     }
                 }
+                LazyColumn(state = searchState, modifier = Modifier.fillMaxWidth().height(100.dp)) {
+                    items(30) { Box(Modifier.size(60.dp)) }
+                }
             }
         }
         rule.waitForIdle()
