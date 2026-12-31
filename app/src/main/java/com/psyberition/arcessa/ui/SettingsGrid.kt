@@ -36,6 +36,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import com.psyberition.arcessa.data.HandOrder
+import kotlin.math.abs
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
@@ -856,45 +860,65 @@ internal fun switchShape(corners: CardCorners?, outerRight: Boolean, height: Dp)
     }
 }
 
-/** No category tap is waiting for the Settings pager to settle. */
-internal const val SettingsNoRequestedPage = -1
-
 /** Page index of [category] in the Settings pager, or -1. */
 internal fun settingsCategoryPage(category: SettingsCategory): Int =
     SettingsCategory.entries.indexOf(category)
 
-/** The category a tap opens: always the icon that was tapped (#195). */
-internal fun settingsCategoryOpenedByTap(tapped: SettingsCategory): SettingsCategory = tapped
+/**
+ * Adjacent category jumps animate smoothly; jumping 2+ pages snaps straight to the target
+ * so intermediate pages can never settle or pre-jump (#195).
+ */
+internal fun settingsPagerUsesAnimation(fromPage: Int, toPage: Int): Boolean =
+    abs(toPage - fromPage) <= 1
 
 /**
- * Whether Settings should move the category pager to [target] (#180, #195).
- * Uses the settled page as well as [currentPage], so a tap is not skipped after a pre-jump
- * leaves [currentPage] on a neighbouring category.
+ * Single entry point for moving the Settings category pager to [target] (#195).
  */
-internal fun settingsPagerAnimates(target: Int, currentPage: Int, settledPage: Int = currentPage): Boolean =
-    target >= 0 && (target != currentPage || target != settledPage)
-
-/**
- * The category to browse after the pager settles on [settledPage].
- * While a tap is waiting, a settle on any other page keeps the tapped category (#195).
- */
-internal fun settingsCategoryAfterSettle(
-    settledPage: Int,
-    requestedPage: Int,
-    categories: List<SettingsCategory> = SettingsCategory.entries,
-): SettingsCategory {
-    val page = if (requestedPage >= 0 && settledPage != requestedPage) requestedPage else settledPage
-    return categories[page.coerceIn(0, categories.lastIndex)]
+internal suspend fun jumpSettingsPager(pager: PagerState, target: Int) {
+    if (target !in SettingsCategory.entries.indices) return
+    if (settingsPagerUsesAnimation(pager.currentPage, target) &&
+        settingsPagerUsesAnimation(pager.settledPage, target)
+    ) {
+        pager.animateScrollToPage(target)
+    } else {
+        pager.scrollToPage(target)
+    }
 }
 
-/** True while a tap is waiting and the pager has not settled on that category's page. */
-internal fun settingsTapStillPending(settledPage: Int, requestedPage: Int): Boolean =
-    requestedPage >= 0 && settledPage != requestedPage
-
 /**
- * A swipe takes over from a pending tap: drop the request so later settles follow the pager (#195).
- * The cancelled tap animation does not snap, so leaving the request set would keep forcing the
- * tapped category after the swipe.
+ * The Settings category pager (#104, #109, #195).
+ *
+ * [modifier] (including [Modifier.edgeFrost]) is applied ONCE to the pager itself, never to
+ * individual pages, because [Modifier.edgeFrost] owns a single graphics layer.
  */
-internal fun settingsRequestedPageAfterSwipe(): Int = SettingsNoRequestedPage
-
+@Composable
+internal fun SettingsBrowsePager(
+    all: List<SettingEntry>,
+    handlers: SettingsHandlers,
+    pager: PagerState,
+    categoryListStates: Map<String, LazyListState>,
+    leftHanded: Boolean,
+    columns: Int,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    val categories = SettingsCategory.entries
+    HorizontalPager(
+        state = pager,
+        modifier = modifier,
+        reverseLayout = HandOrder.mirrored(leftHanded),
+        beyondViewportPageCount = 1,
+        key = { categories[it].id },
+    ) { page ->
+        val category = categories[page]
+        val entries = remember(all, category) { settingsOf(all, category) }
+        SettingsList(
+            entries = entries,
+            handlers = handlers,
+            state = categoryListStates.getValue(category.id),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+            columns = columns,
+        )
+    }
+}
