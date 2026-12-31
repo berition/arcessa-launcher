@@ -1103,6 +1103,13 @@ private fun SettingsScreen(
     // Browsing shows one category; searching searches every category, filtered by the categories tapped.
     var browseId by rememberSaveable { mutableStateOf(SettingsCategory.General.id) }
     val browse = SettingsCategory.byId(browseId) ?: SettingsCategory.General
+    // Move the browsed Settings category to [category] and start its list at the top, where its label
+    // sits (the bottom). Used by the category switcher (#179). While browsing, the current page's list
+    // is gridState. #225 reimplements this on its single pager jump and per-category list states.
+    fun selectSettingsCategory(category: SettingsCategory) {
+        browseId = category.id
+        scope.launch { gridState.scrollToItem(0) }
+    }
     var filterIds by rememberSaveable { mutableStateOf(listOf<String>()) }
     val filters = remember(filterIds) { filterIds.mapNotNull { SettingsCategory.byId(it) }.toSet() }
     val searching = query.isNotBlank()
@@ -1440,9 +1447,7 @@ private fun SettingsScreen(
             current = browse,
             onSelect = { picked ->
                 categorySwitcherOpen = false
-                browseId = picked.id
-                // Start the picked category at its beginning, where its label sits (the bottom).
-                scope.launch { gridState.scrollToItem(0) }
+                selectSettingsCategory(picked)
             },
             onDismiss = { categorySwitcherOpen = false },
         )
